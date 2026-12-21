@@ -1,243 +1,145 @@
 const nodemailer = require('nodemailer');
+const { createClient } = require('@supabase/supabase-js');
+
+const SITE_ORIGIN = 'https://coursemate-tutorial.vercel.app';
+const ADMIN_EMAIL = 'coursematetutorial@gmail.com';
+
+function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
+function validEmail(value) {
+    return typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+function createAdminClient() {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error('Database service is not configured.');
+    return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+async function requireAdmin(req, supabase) {
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+    if (!match) return false;
+    const { data: { user }, error } = await supabase.auth.getUser(match[1]);
+    if (error || !user) return false;
+    const { data: admin } = await supabase.from('admins').select('role').eq('user_id', user.id).maybeSingle();
+    return !!admin && ['admin', 'super_admin'].includes(admin.role);
+}
 
 module.exports = async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Origin', SITE_ORIGIN);
+    res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.headers.origin && req.headers.origin !== SITE_ORIGIN) return res.status(403).json({ error: 'Origin not allowed.' });
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
 
-    if (req.method === 'OPTIONS') return res.status(200).end();
-    if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
+    const body = req.body || {};
     try {
-        const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
-        if (!gmailAppPassword) {
-            console.error('Missing GMAIL_APP_PASSWORD');
-            return res.status(500).json({ error: 'Missing Gmail password' });
-        }
-
-        const transporter = nodemailer.createTransport({
+        const mailer = nodemailer.createTransport({
             service: 'gmail',
-            auth: {
-                user: 'coursematetutorial@gmail.com',
-                pass: gmailAppPassword,
-            },
+            auth: { user: ADMIN_EMAIL, pass: process.env.GMAIL_APP_PASSWORD }
         });
+        if (!process.env.GMAIL_APP_PASSWORD) return res.status(500).json({ error: 'Email service is not configured.' });
 
-        await transporter.verify();
-        const fromEmail = '"CourseMate Logbook" <coursematetutorial@gmail.com>';
-
-        const body = req.body || {};
-        const type = body.type;
-
-        // ============================================================
-        // FEEDBACK EMAIL
-        // ============================================================
-        if (type === 'feedback') {
-            const { full_name, email, subject, message } = body;
-            if (!subject || !message) {
-                return res.status(400).json({ error: 'Missing feedback fields' });
-            }
-            await transporter.sendMail({
-                from: fromEmail,
-                to: 'coursematetutorial@gmail.com',
-                replyTo: email || 'noreply@coursemate.com',
-                subject: 'New Feedback: ' + subject,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; color: #333;">
-                        <div style="border-bottom: 2px solid #008751; padding-bottom: 10px; margin-bottom: 20px;">
-                            <h2 style="color: #008751; margin: 0;">CourseMate Tutorial</h2>
-                            <p style="color: #6b7280; font-size: 14px; margin: 4px 0 0;">New Feedback Received</p>
-                        </div>
-                        <p style="font-weight: 600; font-size: 14px;">From: ${full_name || 'Student'}</p>
-                        <p style="color: #6b7280; font-size: 13px;">Email: ${email || 'Not provided'}</p>
-                        <div style="background: #f3f4f6; border-radius: 8px; padding: 15px; margin: 15px 0;">
-                            <p style="margin: 0; color: #4b5563; font-size: 15px; line-height: 1.7; white-space: pre-wrap;">${message}</p>
-                        </div>
-                    </div>
-                `,
+        if (body.type === 'feedback') {
+            const name = String(body.full_name || '').trim().slice(0, 120);
+            const email = String(body.email || '').trim().slice(0, 254);
+            const subject = String(body.subject || '').trim().slice(0, 160);
+            const message = String(body.message || '').trim().slice(0, 10000);
+            if (!name || !validEmail(email) || !subject || !message) return res.status(400).json({ error: 'Please provide valid feedback details.' });
+            const safe = [name, email, subject, message].map(escapeHtml);
+            await mailer.sendMail({
+                from: '"CourseMate Tutorial" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL, replyTo: email,
+                subject: 'New CourseMate Feedback: ' + subject,
+                text: 'From: ' + name + '\nEmail: ' + email + '\n\n' + message,
+                html: '<h2>CourseMate Tutorial — New Feedback</h2><p><b>From:</b> ' + safe[0] + '</p><p><b>Email:</b> ' + safe[1] + '</p><h3>' + safe[2] + '</h3><p style="white-space:pre-wrap">' + safe[3] + '</p>'
             });
             return res.status(200).json({ success: true, type: 'feedback' });
         }
 
-        // ============================================================
-        // ORDER RECEIVED (normal order)
-        // ============================================================
-        if (type === 'order_received') {
-            const { to, full_name, order_number, logbook_code, logbook_name, amount } = body;
-            if (!to || !order_number) return res.status(400).json({ error: 'Missing order details' });
-            await transporter.sendMail({
-                from: fromEmail,
-                to: to,
-                subject: 'Order Received - ' + order_number,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-                        <div style="background: #008751; padding: 20px; text-align: center;">
-                            <h1 style="color: white; margin: 0; font-size: 20px;">Order Received</h1>
-                        </div>
-                        <div style="padding: 25px; color: #333;">
-                            <p style="font-size: 15px;">Hello <strong>${full_name || 'Student'}</strong>,</p>
-                            <p style="color: #4b5563; font-size: 15px; line-height: 1.7;">Thank you for your order. We have received your request and are preparing your logbook.</p>
-                            <div style="background: #f9fafb; border-radius: 8px; padding: 15px; margin: 20px 0; border-left: 4px solid #008751;">
-                                <p style="margin: 5px 0; font-size: 14px;"><strong>Order Number:</strong> ${order_number}</p>
-                                <p style="margin: 5px 0; font-size: 14px;"><strong>Logbook:</strong> ${logbook_code} - ${logbook_name}</p>
-                                <p style="margin: 5px 0; font-size: 14px;"><strong>Amount Paid:</strong> &#8358;${(amount || 0).toLocaleString()}</p>
-                            </div>
-                            <div style="background: #fef3c7; border-radius: 8px; padding: 15px; margin: 20px 0;">
-                                <p style="margin: 0; font-size: 14px; color: #92400e;">
-                                    <strong>What's next?</strong><br>
-                                    Your logbook will be ready for pickup within 48 hours. We will send you another email when it's ready.
-                                </p>
-                            </div>
-                            <p style="color: #6b7280; font-size: 14px; margin-top: 30px;">Best regards,<br><strong>CourseMate Team</strong></p>
-                        </div>
-                    </div>
-                `,
+        const supabase = createAdminClient();
+
+        if (body.type === 'order_received') {
+            const orderNumber = String(body.order_number || '').trim();
+            if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
+            const { data: order } = await supabase.from('logbook_orders')
+                .select('order_number,email,student_name,logbook_code,logbook_name,amount')
+                .eq('order_number', orderNumber).maybeSingle();
+            if (!order || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
+            await mailer.sendMail({
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                subject: 'Order Received - ' + order.order_number,
+                text: 'Hello ' + (order.student_name || 'Student') + ', your logbook order ' + order.order_number + ' has been received.',
+                html: '<h2>Order Received</h2><p>Hello <b>' + escapeHtml(order.student_name || 'Student') + '</b>, we have received your logbook request.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Amount:</b> ₦' + Number(order.amount || 0).toLocaleString('en-NG') + '</p>'
             });
             return res.status(200).json({ success: true, type: 'order_received' });
         }
 
-        // ============================================================
-        // READY FOR PICKUP (normal order)
-        // ============================================================
-        if (type === 'ready_for_pickup') {
-            const { to, full_name, order_number, logbook_code, logbook_name, pickup_location } = body;
-            if (!to || !order_number) return res.status(400).json({ error: 'Missing order details' });
-            const today = new Date();
-            const readyFrom = today.toLocaleDateString('en-NG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const untilDate = new Date(); untilDate.setDate(untilDate.getDate() + 7);
-            const availableUntil = untilDate.toLocaleDateString('en-NG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const locationText = pickup_location || 'NOUN Ikorodu Study Centre';
-            await transporter.sendMail({
-                from: fromEmail,
-                to: to,
-                subject: 'Logbook Ready for Pickup - ' + order_number,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-                        <div style="background: #008751; padding: 20px; text-align: center;">
-                            <h1 style="color: white; margin: 0; font-size: 20px;">Your Logbook is Ready</h1>
-                        </div>
-                        <div style="padding: 25px; color: #333;">
-                            <p style="font-size: 15px;">Hello <strong>${full_name || 'Student'}</strong>,</p>
-                            <p style="color: #4b5563; font-size: 15px; line-height: 1.7;">Your logbook is printed and ready for pickup.</p>
-                            <div style="background: #dcfce7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #16a34a;">
-                                <p style="margin: 5px 0; font-size: 15px;"><strong>Order Number:</strong> ${order_number}</p>
-                                <p style="margin: 5px 0; font-size: 15px;"><strong>Logbook:</strong> ${logbook_code} - ${logbook_name}</p>
-                                <p style="margin: 5px 0; font-size: 15px;"><strong>Pickup Location:</strong> ${locationText}</p>
-                                <p style="margin: 5px 0; font-size: 15px;"><strong>Ready From:</strong> ${readyFrom}</p>
-                                <p style="margin: 5px 0; font-size: 15px;"><strong>Available Until:</strong> ${availableUntil}</p>
-                            </div>
-                            <p style="color: #4b5563; font-size: 14px;">Please bring your Matric Number and Order Number.</p>
-                            <p style="color: #6b7280; font-size: 14px; margin-top: 30px;">Best regards,<br><strong>CourseMate Team</strong></p>
-                        </div>
-                    </div>
-                `,
+        if (body.type === 'ready_for_pickup') {
+            if (!await requireAdmin(req, supabase)) return res.status(403).json({ error: 'Administrator access required.' });
+            const orderNumber = String(body.order_number || '').trim();
+            if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
+            const { data: order } = await supabase.from('logbook_orders')
+                .select('order_number,email,student_name,logbook_code,logbook_name,status')
+                .eq('order_number', orderNumber).maybeSingle();
+            if (!order || order.status !== 'ready' || !validEmail(order.email)) return res.status(404).json({ error: 'Ready order not found.' });
+            const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').slice(0, 200);
+            await mailer.sendMail({
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                subject: 'Logbook Ready for Pickup - ' + order.order_number,
+                text: 'Your logbook is ready for pickup at ' + location + '. Order: ' + order.order_number,
+                html: '<h2>Your Logbook is Ready</h2><p>Hello ' + escapeHtml(order.student_name || 'Student') + ', your logbook is ready for pickup.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Pickup location:</b> ' + escapeHtml(location) + '</p>'
             });
             return res.status(200).json({ success: true, type: 'ready_for_pickup' });
         }
 
-        // ============================================================
-        // INSTANT SALE NOTIFICATION (new)
-        // Sends to seller + super admin
-        // ============================================================
-        if (type === 'instant_sale') {
-            const { instant_id, buyer_name, buyer_email, logbook_code, logbook_name, amount, seller_name, seller_code, seller_email } = body;
-
-            if (!instant_id || !seller_email) {
-                return res.status(400).json({ error: 'Missing instant sale details' });
+        if (body.type === 'instant_sale') {
+            const instantId = String(body.instant_id || '').trim();
+            const reference = String(body.reference || '').trim();
+            if (!instantId || instantId.length > 100 || !reference || reference.length > 100) return res.status(400).json({ error: 'Invalid instant sale reference.' });
+            const secret = process.env.PAYSTACK_SECRET_KEY;
+            if (!secret) return res.status(500).json({ error: 'Payment verification is not configured.' });
+            const { data: order } = await supabase.from('logbook_orders')
+                .select('order_number,email,student_name,logbook_code,logbook_name,amount,referrer_code,payment_reference,status')
+                .eq('order_number', instantId).maybeSingle();
+            if (!order) return res.status(404).json({ error: 'Instant order not found.' });
+            if (order.status === 'paid_instant' && order.payment_reference === reference) return res.status(200).json({ success: true, alreadyProcessed: true });
+            if (order.status !== 'pending' || order.payment_reference) return res.status(409).json({ error: 'Order is not awaiting payment.' });
+            const verifyResponse = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(reference), { headers: { Authorization: 'Bearer ' + secret } });
+            const verify = await verifyResponse.json();
+            const tx = verify && verify.data;
+            if (!verifyResponse.ok || !verify.status || !tx || tx.status !== 'success' || tx.reference !== reference ||
+                tx.currency !== 'NGN' || Number(tx.amount) !== Number(order.amount) * 100 ||
+                !validEmail(order.email) || String(tx.customer?.email || '').toLowerCase() !== order.email.toLowerCase()) {
+                return res.status(400).json({ error: 'Payment could not be verified for this order.' });
             }
-
-            const formattedAmount = '₦' + (amount || 0).toLocaleString();
-            const saleDate = new Date().toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' });
-
-            // ---- EMAIL TO SELLER ----
-            const sellerEmailHtml = `
-                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-                    <div style="background: #008751; padding: 20px; text-align: center;">
-                        <h1 style="color: white; margin: 0; font-size: 20px;">New Instant Sale</h1>
-                    </div>
-                    <div style="padding: 25px; color: #333;">
-                        <p style="font-size: 15px;">Hello <strong>${seller_name || 'Seller'}</strong>,</p>
-                        <p style="color: #4b5563; font-size: 15px; line-height: 1.7;">Great news! A buyer just purchased a logbook through your account. Please hand over the logbook when the buyer shows this receipt.</p>
-
-                        <div style="background: #dcfce7; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #16a34a;">
-                            <p style="margin: 0 0 10px 0; font-size: 13px; color: #166534; text-transform: uppercase; font-weight: 600;">Sale Details</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Instant ID:</strong> ${instant_id}</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Buyer:</strong> ${buyer_name}</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Buyer Email:</strong> ${buyer_email}</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Logbook:</strong> ${logbook_code} - ${logbook_name}</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Amount:</strong> ${formattedAmount}</p>
-                            <p style="margin: 5px 0; font-size: 15px;"><strong>Date:</strong> ${saleDate}</p>
-                        </div>
-
-                        <div style="background: #fef3c7; border-radius: 8px; padding: 15px; margin: 20px 0;">
-                            <p style="margin: 0; font-size: 14px; color: #92400e;">
-                                <strong>Action needed:</strong> When the buyer shows their receipt (with the Instant ID above), hand them the logbook.
-                            </p>
-                        </div>
-
-                        <p style="color: #6b7280; font-size: 14px; margin-top: 30px;">Best regards,<br><strong>CourseMate Team</strong></p>
-                    </div>
-                </div>
-            `;
-
-            try {
-                await transporter.sendMail({
-                    from: fromEmail,
-                    to: seller_email,
-                    subject: 'New Instant Sale - ' + instant_id,
-                    html: sellerEmailHtml,
-                });
-                console.log('✅ Seller notification sent to', seller_email);
-            } catch (err) {
-                console.error('❌ Failed to send seller email:', err);
-            }
-
-            // ---- EMAIL TO SUPER ADMIN ----
-            const superAdminHtml = `
-                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-                    <div style="background: #0f172a; padding: 20px; text-align: center;">
-                        <h1 style="color: white; margin: 0; font-size: 20px;">🔔 Instant Sale Alert</h1>
-                    </div>
-                    <div style="padding: 25px; color: #333;">
-                        <p style="font-size: 15px;">A new instant sale just happened.</p>
-
-                        <div style="background: #f9fafb; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #008751;">
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Instant ID:</strong> ${instant_id}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Seller:</strong> ${seller_name} (${seller_code})</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Seller Email:</strong> ${seller_email}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Buyer:</strong> ${buyer_name}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Buyer Email:</strong> ${buyer_email}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Logbook:</strong> ${logbook_code} - ${logbook_name}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Amount:</strong> ${formattedAmount}</p>
-                            <p style="margin: 5px 0; font-size: 14px;"><strong>Date:</strong> ${saleDate}</p>
-                        </div>
-
-                        <p style="color: #6b7280; font-size: 13px;">This is an automated alert from CourseMate.</p>
-                    </div>
-                </div>
-            `;
-
-            try {
-                await transporter.sendMail({
-                    from: fromEmail,
-                    to: 'coursematetutorial@gmail.com',
-                    subject: '🔔 Instant Sale - ' + instant_id + ' via ' + seller_code,
-                    html: superAdminHtml,
-                });
-                console.log('✅ Super admin notification sent');
-            } catch (err) {
-                console.error('❌ Failed to send super admin email:', err);
-            }
-
+            const { data: seller } = await supabase.from('sellers').select('name,email,seller_code').eq('seller_code', order.referrer_code).maybeSingle();
+            if (!seller || !validEmail(seller.email)) return res.status(409).json({ error: 'Seller record is unavailable.' });
+            const { data: updated, error } = await supabase.from('logbook_orders')
+                .update({ payment_reference: reference, status: 'paid_instant' })
+                .eq('order_number', instantId).eq('status', 'pending').is('payment_reference', null)
+                .select('order_number').maybeSingle();
+            if (error || !updated) return res.status(409).json({ error: 'Order payment status could not be updated.' });
+            const details = 'Instant ID: ' + instantId + '\nBuyer: ' + order.student_name + ' (' + order.email + ')\nLogbook: ' + order.logbook_code + ' - ' + order.logbook_name + '\nAmount: ₦' + Number(order.amount).toLocaleString('en-NG');
+            await mailer.sendMail({
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: seller.email,
+                subject: 'New Instant Sale - ' + instantId, text: 'Hello ' + seller.name + ', a buyer has paid for a logbook.\n' + details,
+                html: '<h2>New Instant Sale</h2><p>Hello ' + escapeHtml(seller.name) + ', a buyer has paid for a logbook.</p><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p>'
+            });
+            await mailer.sendMail({
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL,
+                subject: 'Instant Sale - ' + instantId + ' via ' + seller.seller_code,
+                text: 'Verified instant sale.\n' + details + '\nSeller: ' + seller.name + ' (' + seller.email + ')',
+                html: '<h2>Verified Instant Sale</h2><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p><p>Seller: ' + escapeHtml(seller.name) + ' (' + escapeHtml(seller.email) + ')</p>'
+            });
             return res.status(200).json({ success: true, type: 'instant_sale' });
         }
-
         return res.status(400).json({ error: 'Invalid email type.' });
-
     } catch (error) {
-        console.error('Email error:', error);
-        return res.status(500).json({ error: error.message || 'Unknown error' });
+        console.error('CourseMate email operation failed:', error);
+        return res.status(500).json({ error: 'Email operation failed.' });
     }
 };
