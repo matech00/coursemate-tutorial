@@ -731,7 +731,7 @@
 
         async function loadSellers() {
             try {
-                const { data, error } = await supabaseClient.from('sellers').select('*').order('created_at', { ascending: false });
+                const { data, error } = await supabaseClient.from('sellers').select('id, name, email, seller_code, created_at').order('created_at', { ascending: false });
                 if (error) throw error;
                 sellersCache = data || [];
                 const container = document.getElementById('sellerList');
@@ -774,7 +774,7 @@
             document.getElementById('sellerModalTitle').innerHTML = '<i class="fas fa-store text-primary-500 mr-2"></i>Edit Seller';
             document.getElementById('sellerName').value = seller.name;
             document.getElementById('sellerEmail').value = seller.email;
-            document.getElementById('sellerPassword').value = seller.password || '';
+            document.getElementById('sellerPassword').value = '';
             document.getElementById('sellerCode').value = seller.seller_code;
             document.getElementById('sellerFeedback').style.display = 'none';
             document.getElementById('sellerModal').classList.add('active');
@@ -791,7 +791,7 @@
             const feedback = document.getElementById('sellerFeedback');
             const saveBtn = document.getElementById('sellerSaveBtn');
 
-            if (!name || !email || !password || !sellerCode) {
+            if (!name || !email || !sellerCode || (!editingSellerId && !password)) {
                 feedback.textContent = 'Please fill in all fields.';
                 feedback.style.display = 'block';
                 return;
@@ -814,7 +814,10 @@
                     // CREATE new seller via API (creates auth user + seller record)
                     const response = await fetch('/api/create-seller', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${(await supabaseClient.auth.getSession()).data.session?.access_token || ''}`
+                        },
                         body: JSON.stringify({
                             name: name,
                             email: email,
