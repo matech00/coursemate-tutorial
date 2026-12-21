@@ -1,74 +1,82 @@
 const { createClient } = require('@supabase/supabase-js');
 const nodemailer = require('nodemailer');
 
-module.exports = async function handler(req, res) {
-    if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
+const ALLOWED_ORIGIN = 'https://coursemate-tutorial.vercel.app';
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
 
-    const { title, message, students } = req.body;
-    if (!title || !message || !students) {
-        return res.status(400).json({ error: 'Missing required fields' });
-    }
+module.exports = async function handler(req, res) {
+    res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Vary', 'Origin');
+
+    if (req.headers.origin && req.headers.origin !== ALLOWED_ORIGIN) return res.status(403).json({ error: 'Origin not allowed' });
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
+        const tokenMatch = (req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+        if (!tokenMatch) return res.status(401).json({ error: 'Authentication required' });
 
-        if (!supabaseUrl || !supabaseServiceKey || !gmailAppPassword) {
-            return res.status(500).json({ error: 'Missing environment variables' });
+        const { title, message } = req.body || {};
+        if (typeof title !== 'string' || typeof message !== 'string' || !title.trim() || !message.trim() || title.length > 180 || message.length > 10000) {
+            return res.status(400).json({ error: 'A title (max 180 characters) and message (max 10,000 characters) are required' });
         }
 
-        const transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: {
-                user: 'coursematetutorial@gmail.com',
-                pass: gmailAppPassword,
-            },
-        });
+        const supabaseUrl = process.env.SUPABASE_URL;
+        const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
+        if (!supabaseUrl || !serviceKey || !gmailAppPassword) {
+            console.error('Announcement email server configuration is missing');
+            return res.status(500).json({ error: 'Server configuration missing' });
+        }
 
-        await transporter.verify();
+        const adminClient = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+        const { data: authData, error: authError } = await adminClient.auth.getUser(tokenMatch[1]);
+        if (authError || !authData?.user) return res.status(401).json({ error: 'Invalid or expired session' });
 
-        const fromEmail = '"CourseMate Tutorial" <coursematetutorial@gmail.com>';
+        const { data: actor, error: actorError } = await adminClient.from('admins').select('role').eq('user_id', authData.user.id).maybeSingle();
+        if (actorError || !['admin', 'super_admin'].includes(actor?.role)) return res.status(403).json({ error: 'Administrator access required' });
+
+        const { data: students, error: studentsError } = await adminClient.from('students').select('email').not('email', 'is', null).limit(1000);
+        if (studentsError) {
+            console.error('Announcement recipient lookup failed:', studentsError);
+            return res.status(500).json({ error: 'Could not load announcement recipients' });
+        }
+
+        const recipients = [...new Set((students || []).map(s => String(s.email || '').trim().toLowerCase()).filter(email => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))];
+        const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: 'coursematetutorial@gmail.com', pass: gmailAppPassword } });
+        const safeTitle = escapeHtml(title.trim());
+        const safeMessage = escapeHtml(message.trim()).replace(/\\r?\\n/g, '<br>');
         let sentCount = 0;
+        let failedCount = 0;
 
-        for (const student of students) {
-            if (!student.email) continue;
+        for (const email of recipients) {
             try {
                 await transporter.sendMail({
-                    from: fromEmail,
-                    to: student.email,
-                    subject: title,
-                    html: `
-                        <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-                            <div style="border-bottom: 2px solid #008751; padding-bottom: 10px; margin-bottom: 20px;">
-                                <h2 style="color: #008751; margin: 0;">CourseMate Tutorial</h2>
-                                <p style="color: #6b7280; font-size: 14px; margin: 4px 0 0;">Announcement</p>
-                            </div>
-                            
-                            <p style="font-weight: 600; font-size: 14px; color: #374151;">${title}</p>
-                            
-                            <div style="color: #4b5563; font-size: 15px; line-height: 1.7; white-space: pre-wrap;">
-                                ${message}
-                            </div>
-
-                            <div style="border-top: 1px solid #e5e7eb; margin-top: 20px; padding-top: 15px; font-size: 12px; color: #9ca3af; text-align: center;">
-                                <p style="margin: 0;">This is an automated announcement from CourseMate Tutorial.</p>
-                                <p style="margin: 4px 0 0;"> CourseMate Team</p>
-                            </div>
-                        </div>
-                    `,
+                    from: '"CourseMate Tutorial" <coursematetutorial@gmail.com>',
+                    to: email,
+                    subject: title.trim(),
+                    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:20px;border:1px solid #e5e7eb;border-radius:8px">
+                        <h2 style="color:#008751">CourseMate Tutorial</h2>
+                        <p style="font-weight:600;color:#374151">${safeTitle}</p>
+                        <div style="color:#4b5563;line-height:1.7">${safeMessage}</div>
+                        <hr style="border:0;border-top:1px solid #e5e7eb;margin-top:24px">
+                        <p style="font-size:12px;color:#9ca3af">CourseMate Tutorial announcement</p>
+                    </div>`
                 });
                 sentCount++;
-            } catch (e) {
-                console.error('Email failed for:', student.email, e);
+            } catch (error) {
+                failedCount++;
+                console.error('Announcement email failed for recipient:', email, error?.message);
             }
         }
 
-        return res.status(200).json({ success: true, sentCount });
+        return res.status(200).json({ success: true, recipientCount: recipients.length, sentCount, failedCount });
     } catch (error) {
-        console.error('Email error:', error);
-        return res.status(500).json({ error: error.message });
+        console.error('Announcement email error:', error);
+        return res.status(500).json({ error: 'Unexpected server error' });
     }
 };
