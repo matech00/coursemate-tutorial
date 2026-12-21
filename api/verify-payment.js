@@ -1,90 +1,141 @@
 const { createClient } = require('@supabase/supabase-js');
 
+function send(res, status, body) {
+  return res.status(status).json(body);
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    res.setHeader('Allow', 'POST');
+    return send(res, 405, { error: 'Method not allowed' });
   }
 
-  const { user_id, plan, amount, reference } = req.body;
+  const authorization = req.headers.authorization || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  const { plan, reference } = req.body || {};
+
+  if (!token) return send(res, 401, { error: 'Please sign in before verifying payment.' });
+  if (!['full', 'monthly'].includes(plan)) return send(res, 400, { error: 'Invalid payment plan.' });
+  if (typeof reference !== 'string' || reference.length < 8 || reference.length > 100 || !/^[A-Za-z0-9._-]+$/.test(reference)) {
+    return send(res, 400, { error: 'Invalid Paystack reference.' });
+  }
+
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PAYSTACK_SECRET_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !PAYSTACK_SECRET_KEY) {
+    console.error('Payment verification environment is not configured.');
+    return send(res, 500, { error: 'Payment verification is temporarily unavailable.' });
+  }
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
 
   try {
-    // 1. Verify with Paystack's backend
-    const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
-      headers: {
-        'Authorization': `Bearer ${process.env.PAYSTACK_SECRET_KEY}`
+    // Resolve the account from the verified Supabase access token, never from request JSON.
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    const user = authData?.user;
+    if (authError || !user) return send(res, 401, { error: 'Your session is invalid or has expired.' });
+
+    // Prices are read from the trusted server-side settings table.
+    const feeKey = plan === 'full' ? 'full_fee' : 'monthly_fee';
+    const { data: feeRow, error: feeError } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', feeKey)
+      .maybeSingle();
+    if (feeError) throw feeError;
+
+    const expectedNaira = Number.parseInt(feeRow?.value, 10);
+    if (!Number.isSafeInteger(expectedNaira) || expectedNaira <= 0) {
+      console.error('Missing or invalid configured fee:', feeKey);
+      return send(res, 503, { error: 'The selected course fee is not configured. Please contact support.' });
+    }
+
+    // Confirm that the authenticated account has a student record.
+    const { data: student, error: studentError } = await supabase
+      .from('students')
+      .select('id, student_id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (studentError) throw studentError;
+    if (!student) return send(res, 404, { error: 'Student profile not found.' });
+
+    // Idempotent retry: a completed reference for this same user/plan is already done.
+    const { data: priorPayment, error: priorError } = await supabase
+      .from('payments')
+      .select('user_id, student_id, amount, plan, status')
+      .eq('reference', reference)
+      .maybeSingle();
+    if (priorError) throw priorError;
+    if (priorPayment) {
+      if (priorPayment.user_id === user.id &&
+          priorPayment.plan === plan &&
+          Number(priorPayment.amount) === expectedNaira &&
+          priorPayment.status === 'successful') {
+        return send(res, 200, { success: true, studentId: student.student_id });
       }
-    });
-
-    const verifyData = await verifyResponse.json();
-
-    if (!verifyData.data || verifyData.data.status !== 'success') {
-      return res.status(400).json({ error: 'Payment not verified by Paystack' });
+      return send(res, 409, { error: 'This payment reference has already been used.' });
     }
 
-    // 2. Connect to Supabase
-    const supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
+    const verifyResponse = await fetch(
+      'https://api.paystack.co/transaction/verify/' + encodeURIComponent(reference),
+      { headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET_KEY } }
     );
+    const verifyData = await verifyResponse.json();
+    const transaction = verifyData?.data;
 
-    const status = plan === 'full' ? 'paid' : 'monthly_active';
-    
-    // ✅ Generate Student ID
-    const year = new Date().getFullYear();
-    const randomNum = String(Math.floor(1000 + Math.random() * 9000));
-    const studentId = `CMT${year}${randomNum}`;
-    
-    // ✅ Generate QR Code
-    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${studentId}`;
-
-    // 3. Find the student record
-    const { data: student, error: fetchError } = await supabase
-      .from('students')
-      .select('id, student_id')  // ← ADDED: also select existing student_id
-      .eq('user_id', user_id)
-      .single();
-
-    if (fetchError || !student) {
-      return res.status(404).json({ error: 'Student not found' });
+    if (!verifyResponse.ok || !verifyData?.status || !transaction) {
+      return send(res, 400, { error: 'Paystack could not verify this transaction.' });
+    }
+    if (transaction.status !== 'success' ||
+        transaction.reference !== reference ||
+        transaction.currency !== 'NGN' ||
+        Number(transaction.amount) !== expectedNaira * 100) {
+      return send(res, 400, { error: 'The transaction does not match the selected course fee.' });
     }
 
-    // 4. CHECK: If student already has an ID, KEEP IT
-    const finalStudentId = student.student_id || studentId;
+    const paidEmail = String(transaction.customer?.email || '').trim().toLowerCase();
+    const accountEmail = String(user.email || '').trim().toLowerCase();
+    if (!paidEmail || !accountEmail || paidEmail !== accountEmail) {
+      return send(res, 403, { error: 'The Paystack transaction email does not match your signed-in account.' });
+    }
 
-    // 5. UPDATE the student record with payment info, ID, and QR code
-    const { error: updateError } = await supabase
-      .from('students')
-      .update({
-        payment_status: status,
-        student_id: finalStudentId,  // ← KEEP existing or use new
-        qr_code: qrCodeUrl,
-        payment_plan: plan,
-        paid_at: new Date().toISOString(),
-        expires_at: plan === 'full' ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-      })
-      .eq('id', student.id);
-
-    if (updateError) throw updateError;
-
-    // 6. Record the payment in the payments table
-    await supabase.from('payments').insert([{
-      user_id: user_id,
-      student_id: student.id,
-      amount: amount,
-      plan: plan,
-      reference: reference,
-      transaction_id: verifyData.data.id,
-      status: 'successful'
-    }]);
-
-    // 7. Return the student ID to frontend
-    return res.status(200).json({ 
-      success: true, 
-      studentId: finalStudentId 
+    // The database function inserts the payment and activates the student in one transaction.
+    const { data: studentId, error: activationError } = await supabase.rpc('activate_course_payment', {
+      p_user_id: user.id,
+      p_plan: plan,
+      p_amount: expectedNaira,
+      p_reference: reference,
+      p_transaction_id: String(transaction.id),
+      p_paid_at: transaction.paid_at || transaction.paidAt || new Date().toISOString()
     });
 
+    if (activationError) {
+      // A concurrent retry may have completed the same reference between the checks above.
+      const { data: completed, error: completedError } = await supabase
+        .from('payments')
+        .select('user_id, plan, amount, status')
+        .eq('reference', reference)
+        .maybeSingle();
+      if (!completedError && completed &&
+          completed.user_id === user.id &&
+          completed.plan === plan &&
+          Number(completed.amount) === expectedNaira &&
+          completed.status === 'successful') {
+        const { data: refreshedStudent } = await supabase
+          .from('students')
+          .select('student_id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        return send(res, 200, { success: true, studentId: refreshedStudent?.student_id || null });
+      }
+      console.error('Atomic payment activation failed:', activationError.message);
+      return send(res, 409, { error: 'Payment was verified but could not be applied. Contact support with your Paystack reference.' });
+    }
+
+    return send(res, 200, { success: true, studentId });
   } catch (error) {
-    console.error('Payment verification error:', error);
-    return res.status(500).json({ error: 'Server error during verification' });
+    console.error('Payment verification error:', error.message);
+    return send(res, 500, { error: 'Server error during payment verification.' });
   }
 };
