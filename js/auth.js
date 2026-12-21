@@ -1,4 +1,4 @@
-﻿// ============================================
+// ============================================
 // SUPABASE CONFIG
 // ============================================
 const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
@@ -11,19 +11,19 @@ window.supabaseClient = _supabaseClient;
 // AUTH FUNCTIONS
 // ============================================
 
-async function signUp(email, password, fullName, phone, role) {
+async function signUp(email, password, fullName, phone) {
     const { data, error } = await _supabaseClient.auth.signUp({
         email,
         password,
         options: {
-            data: { full_name: fullName, phone, role: role || 'student' }
+            data: { full_name: fullName, phone, role: 'student' }
         }
     });
     if (error) throw error;
     return data;
 }
 
-async function signUpStudent(email, password, fullName, phone, department, program, level, role) {
+async function signUpStudent(email, password, fullName, phone, department, program, level) {
     try {
         const { data, error } = await _supabaseClient.auth.signUp({
             email,
