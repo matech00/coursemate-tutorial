@@ -1248,9 +1248,14 @@ body.dark .notif-dropdown::before {
         async function sendNotifications() {
             const today = new Date().toISOString().split('T')[0];
             try {
+                const { data: sessionData, error: sessionError } = await window.supabaseClient.auth.getSession();
+                if (sessionError || !sessionData.session?.access_token) throw new Error('Please sign in again before sending notifications.');
                 const response = await fetch('/api/send-notifications', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + sessionData.session.access_token
+                    },
                     body: JSON.stringify({ session_date: today }),
                 });
                 if (!response.ok) {
