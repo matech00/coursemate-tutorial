@@ -21,22 +21,18 @@ module.exports = async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const anonKey = process.env.SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     console.error('Admin invitation environment is not configured');
     return res.status(500).json({ error: 'Server configuration error' });
   }
 
-  const userClient = createClient(supabaseUrl, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
   try {
-    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    const { data: authData, error: authError } = await adminClient.auth.getUser(token);
     if (authError || !authData?.user) {
       return res.status(401).json({ error: 'Invalid or expired session' });
     }
