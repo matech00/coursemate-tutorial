@@ -97,10 +97,14 @@ FOR INSERT TO authenticated
 WITH CHECK (
   user_id = auth.uid()
   AND COALESCE(payment_status, 'pending') = 'pending'
+  AND lower(email) = lower(COALESCE(auth.jwt() ->> 'email', ''))
   AND student_id IS NULL
   AND payment_plan IS NULL
   AND paid_at IS NULL
   AND expires_at IS NULL
+  AND qr_code IS NULL
+  AND COALESCE(is_tutorial_student, false) = false
+  AND COALESCE(logbook_orders_count, 0) = 0
 );
 
 CREATE POLICY students_update_own_or_admin ON public.students
@@ -120,7 +124,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF auth.role() <> 'service_role'
+  IF COALESCE(auth.role(), '') <> 'service_role'
      AND NOT public.is_course_admin()
      AND (
        NEW.payment_status IS DISTINCT FROM OLD.payment_status
