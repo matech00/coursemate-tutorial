@@ -273,8 +273,10 @@
                                     window.location.href = 'receipt.html';
                                 })
                                 .catch(function(err) {
-                                    console.error('Update error:', err);
-                                    window.location.href = 'receipt.html';
+                                    console.error('Payment verification error:', err);
+                                    showToast('Payment was received, but confirmation is still pending. Please contact CourseMate with this reference: ' + response.reference, 'error');
+                                    payBtn.disabled = false;
+                                    payBtn.innerHTML = '<i class="fas fa-lock"></i> Retry Confirmation';
                                 });
                         },
                         onClose: function() {
