@@ -190,8 +190,8 @@
 
         const PAYSTACK_KEY = window.PAYSTACK_PUBLIC_KEY || 'pk_test_bab718f93005134c2437a6f9fe83f3f8db6d966a';
 
-        let fullFee = 20000;
-        let monthlyFee = 5000;
+        let fullFee = null;
+        let monthlyFee = null;
         let currentUser = null;
 
         // ============================================================
@@ -256,23 +256,13 @@
 
             } catch (err) {
                 console.error('Fee load error:', err);
-                fullFee = 20000;
-                monthlyFee = 5000;
-                
-                const fullAmount = document.getElementById('full-amount');
-                const monthlyAmount = document.getElementById('monthly-amount');
-                const payFullBtn = document.getElementById('pay-full-btn');
-                const payMonthlyBtn = document.getElementById('pay-monthly-btn');
                 const loadingState = document.getElementById('loading-state');
                 const plansContainer = document.getElementById('plans-container');
-
-                if (fullAmount) fullAmount.textContent = '20,000';
-                if (monthlyAmount) monthlyAmount.textContent = '5,000';
-                if (payFullBtn) payFullBtn.textContent = 'Pay ₦20,000';
-                if (payMonthlyBtn) payMonthlyBtn.textContent = 'Pay ₦5,000';
-                if (loadingState) loadingState.style.display = 'none';
-                if (plansContainer) plansContainer.style.display = 'grid';
-                showToast('Using default fee structure.', 'warning');
+                if (loadingState) {
+                    loadingState.innerHTML = '<p class="text-red-600 font-medium">We could not load the current course fees. Please refresh or contact support.</p>';
+                }
+                if (plansContainer) plansContainer.style.display = 'none';
+                showToast('Payment is temporarily unavailable because the current fee structure could not be loaded.', 'error');
             }
         }
 
@@ -284,14 +274,6 @@
                 const user = await window.auth.getCurrentUser();
                 
                 if (!user) {
-                    const pendingData = sessionStorage.getItem('pendingUser');
-                    if (pendingData) {
-                        const pending = JSON.parse(pendingData);
-                        currentUser = null;
-                        const userIdInput = document.getElementById('userId');
-                        if (userIdInput) userIdInput.value = pending.userId;
-                        return;
-                    }
                     window.location.href = 'login.html';
                     return;
                 }
@@ -365,8 +347,8 @@
                         ]
                     },
                     callback: function(response) {
-                        console.log('Payment successful:', response);
-                        verifyPaymentBackend(userId, plan, amount, response.reference);
+                        console.log('Payment callback received. Verifying with the server.');
+                        verifyPaymentBackend(plan, response.reference);
                     },
                     onClose: function() {
                         showToast('Payment was cancelled.', 'warning');
@@ -384,31 +366,28 @@
         // ============================================================
         //  VERIFY PAYMENT - GET STUDENT ID FROM BACKEND
         // ============================================================
-        async function verifyPaymentBackend(userId, plan, amount, reference) {
+        async function verifyPaymentBackend(plan, reference) {
             try {
+                const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+                if (sessionError) throw sessionError;
+                if (!session?.access_token) throw new Error('Your session has expired. Please sign in and verify your payment again.');
+
                 const response = await fetch('/api/verify-payment', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        user_id: userId,
-                        plan: plan,
-                        amount: amount,
-                        reference: reference
-                    })
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({ plan, reference })
                 });
 
                 const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Payment verification failed');
 
-                if (!response.ok) {
-                    throw new Error(data.error || 'Payment verification failed');
-                }
-
-                const studentId = data.studentId || 'ID generated';
-                showSuccessModal(studentId);
-
+                showSuccessModal(data.studentId || 'Your student ID is ready');
             } catch (error) {
                 console.error('Verification error:', error);
-                showToast('Failed to complete verification. Please contact support.', 'error');
+                showToast(error.message || 'Payment verification failed. Please contact support with your Paystack reference.', 'error');
             }
         }
 
