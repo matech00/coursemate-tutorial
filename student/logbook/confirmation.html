@@ -272,12 +272,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         type: 'order_received',
-                        to: order.email,
-                        full_name: order.studentName,
-                        order_number: order.orderNumber,
-                        logbook_code: order.logbook,
-                        logbook_name: order.logbookName || order.logbook,
-                        amount: order.amount
+                        order_number: order.orderNumber
                     })
                 }).catch(function(err) { console.error('Email error:', err); });
             }
