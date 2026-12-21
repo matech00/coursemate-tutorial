@@ -29,7 +29,7 @@ async function signUpStudent(email, password, fullName, phone, department, progr
             email,
             password,
             options: {
-                data: { full_name: fullName, phone, role: role || 'student' }
+                data: { full_name: fullName, phone, role: 'student' }
             }
         });
 
