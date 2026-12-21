@@ -20,6 +20,7 @@ DECLARE
   v_qr_code text;
 BEGIN
   IF p_user_id IS NULL
+     OR p_plan IS NULL
      OR p_plan NOT IN ('full', 'monthly')
      OR p_amount IS NULL OR p_amount <= 0
      OR p_reference IS NULL OR length(p_reference) < 8
