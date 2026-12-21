@@ -728,14 +728,15 @@
                 let emailCount = 0;
                 if (sendEmail && students.length > 0) {
                     try {
+                        const { data: { session } } = await supabaseClient.auth.getSession();
+                        if (!session?.access_token) throw new Error('Please sign in again.');
                         const emailResponse = await fetch('/api/send-announcement', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                title: title,
-                                message: message,
-                                students: students
-                            })
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${session.access_token}`
+                            },
+                            body: JSON.stringify({ title: title, message: message })
                         });
                         const emailData = await emailResponse.json();
                         if (!emailResponse.ok) {
