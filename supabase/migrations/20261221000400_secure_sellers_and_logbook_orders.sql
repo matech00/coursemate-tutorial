@@ -37,13 +37,13 @@ USING (true);
 CREATE POLICY sellers_select_own_or_admin
 ON public.sellers
 FOR SELECT TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin());
 
 CREATE POLICY sellers_admin_manage
 ON public.sellers
 FOR ALL TO authenticated
-USING (public.is_course_super_admin())
-WITH CHECK (public.is_course_super_admin());
+USING (private.is_course_super_admin())
+WITH CHECK (private.is_course_super_admin());
 
 -- Browser clients must not insert or update orders. Trusted server endpoints
 -- create orders, verify Paystack, and mark seller handovers using service_role.
@@ -53,23 +53,23 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.logbook_orders TO authenticated;
 CREATE POLICY logbook_orders_admin_select
 ON public.logbook_orders
 FOR SELECT TO authenticated
-USING (public.is_course_admin());
+USING (private.is_course_admin());
 
 CREATE POLICY logbook_orders_admin_insert
 ON public.logbook_orders
 FOR INSERT TO authenticated
-WITH CHECK (public.is_course_admin());
+WITH CHECK (private.is_course_admin());
 
 CREATE POLICY logbook_orders_admin_update
 ON public.logbook_orders
 FOR UPDATE TO authenticated
-USING (public.is_course_admin())
-WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin())
+WITH CHECK (private.is_course_admin());
 
 CREATE POLICY logbook_orders_super_delete
 ON public.logbook_orders
 FOR DELETE TO authenticated
-USING (public.is_course_super_admin());
+USING (private.is_course_super_admin());
 
 CREATE POLICY logbook_orders_seller_read_own
 ON public.logbook_orders
