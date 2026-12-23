@@ -71,10 +71,11 @@
             <p style="color: var(--muted); margin: 0;">Track all your logbook orders in one place.</p>
 
             <div class="search-row">
-                <input type="text" id="searchInput" placeholder="Enter email, matric number, or course code..." />
+                <input type="text" id="orderNumberInput" placeholder="Enter your order number..." />
+                <input type="email" id="orderEmailInput" placeholder="Enter the email used at checkout..." />
                 <button class="btn btn-primary" onclick="searchOrders()"><i class="fas fa-search"></i> Search</button>
             </div>
-            <p style="font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem;">Search by email, matric number (e.g., NOU123456789), or course code (e.g., PHY191).</p>
+            <p style="font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem;">Enter both details from your order confirmation. This protects other customers’ order information.</p>
         </div>
 
         <div id="resultsContainer">
@@ -124,60 +125,45 @@
         }
 
         async function searchOrders() {
-            var query = document.getElementById('searchInput').value.trim();
-            if (!query) { alert('Please enter email, matric number, or course code.'); return; }
-
+            var orderNumber = document.getElementById('orderNumberInput').value.trim();
+            var email = document.getElementById('orderEmailInput').value.trim();
+            if (!orderNumber || !email) { alert('Enter both your order number and checkout email.'); return; }
             var container = document.getElementById('resultsContainer');
             container.innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Searching...</p></div>';
-
-            var result = await supabaseClient
-                .from('logbook_orders')
-                .select('*')
-                .or('email.eq.' + query + ',matric_number.eq.' + query + ',logbook_code.ilike.%' + query + '%,logbook_name.ilike.%' + query + '%')
-                .order('order_date', { ascending: false });
-
-            if (result.error) {
-                console.error('Search error:', result.error);
-                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Failed to search. Please try again.</p></div>';
-                return;
-            }
-
-            var orders = result.data || [];
-            if (orders.length === 0) {
-                container.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>No orders found for "' + query + '".</p></div>';
-                return;
-            }
-
-            if (query.includes('@')) localStorage.setItem('studentEmail', query);
-
-            var html = '<div style="margin-bottom: 1rem; color: var(--muted); font-size: 0.9rem;">Found ' + orders.length + ' order(s)</div>';
-            orders.forEach(function(o) {
+            try {
+                var response = await fetch(window.location.origin + '/api/lookup-logbook-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_number: orderNumber, email: email })
+                });
+                var payload = await response.json();
+                if (!response.ok || !payload.order) throw new Error(payload.error || 'Order not found.');
+                var o = payload.order;
                 var badge = STATUS_BADGE[o.status] || 'badge-accepted';
                 var label = STATUS_LABELS[o.status] || o.status;
-                html += '<div class="order-card">' +
-                    '<div class="order-header">' +
-                        '<span class="order-number">' + o.order_number + '</span>' +
-                        '<span class="badge ' + badge + '">' + label + '</span>' +
-                    '</div>' +
+                var safe = function(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]); }); };
+                container.innerHTML = '<div class="order-card">' +
+                    '<div class="order-header"><span class="order-number">' + safe(o.order_number) + '</span><span class="badge ' + badge + '">' + safe(label) + '</span></div>' +
                     '<div class="order-grid">' +
-                        '<div class="order-field"><span class="label">Logbook</span><span class="value">' + (o.logbook_code || '---') + (o.logbook_name ? ' - ' + o.logbook_name : '') + '</span></div>' +
-                        '<div class="order-field"><span class="label">Amount</span><span class="value">&#8358;' + (o.amount ? o.amount.toLocaleString() : '0') + '</span></div>' +
-                        '<div class="order-field"><span class="label">Order Date</span><span class="value">' + (o.order_date ? new Date(o.order_date).toLocaleDateString() : '---') + '</span></div>' +
-                        '<div class="order-field"><span class="label">Student</span><span class="value">' + (o.student_name || '---') + '</span></div>' +
-                        '<div class="order-field"><span class="label">Matric</span><span class="value">' + (o.matric_number || '---') + '</span></div>' +
-                        '<div class="order-field"><span class="label">Level / Group</span><span class="value">' + (o.level || '---') + ' / ' + (o.student_group || '---') + '</span></div>' +
-                    '</div>' +
-                '</div>';
-            });
-            container.innerHTML = html;
+                    '<div class="order-field"><span class="label">Logbook</span><span class="value">' + safe(o.logbook_code || '---') + ' - ' + safe(o.logbook_name || '') + '</span></div>' +
+                    '<div class="order-field"><span class="label">Amount</span><span class="value">₦' + Number(o.amount || 0).toLocaleString() + '</span></div>' +
+                    '<div class="order-field"><span class="label">Order Date</span><span class="value">' + (o.order_date ? new Date(o.order_date).toLocaleDateString() : '---') + '</span></div>' +
+                    '<div class="order-field"><span class="label">Student</span><span class="value">' + safe(o.student_name || '---') + '</span></div>' +
+                    '<div class="order-field"><span class="label">Matric</span><span class="value">' + safe(o.matric_number || '---') + '</span></div>' +
+                    '<div class="order-field"><span class="label">Level / Group</span><span class="value">' + safe(o.level || '---') + ' / ' + safe(o.student_group || '---') + '</span></div>' +
+                    '</div></div>';
+                localStorage.setItem('studentEmail', email);
+            } catch (error) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>' + String(error.message || 'No order found.').replace(/[&<>"]/g, '') + '</p></div>';
+            }
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             renderNavbar();
             var savedEmail = localStorage.getItem('studentEmail');
-            if (savedEmail) document.getElementById('searchInput').value = savedEmail;
-            document.getElementById('searchInput').addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') searchOrders();
+            if (savedEmail) document.getElementById('orderEmailInput').value = savedEmail;
+            ['orderNumberInput', 'orderEmailInput'].forEach(function(id) {
+                document.getElementById(id).addEventListener('keypress', function(e) { if (e.key === 'Enter') searchOrders(); });
             });
         });
     </script>
