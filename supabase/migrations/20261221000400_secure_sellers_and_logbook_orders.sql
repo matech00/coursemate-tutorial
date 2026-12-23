@@ -42,8 +42,8 @@ USING (user_id = auth.uid() OR public.is_course_admin());
 CREATE POLICY sellers_admin_manage
 ON public.sellers
 FOR ALL TO authenticated
-USING (public.is_course_admin())
-WITH CHECK (public.is_course_admin());
+USING (public.is_course_super_admin())
+WITH CHECK (public.is_course_super_admin());
 
 -- Browser clients must not insert or update orders. Trusted server endpoints
 -- create orders, verify Paystack, and mark seller handovers using service_role.
