@@ -650,12 +650,10 @@
         // ============================================================
         document.getElementById('announcementForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-
             const title = document.getElementById('announcementTitle').value.trim();
             const message = document.getElementById('announcementMessage').value.trim();
             const expires = document.getElementById('announcementExpires').value;
             const sendEmail = document.getElementById('sendEmail').checked;
-
             if (!title || !message) {
                 showModal('error', 'Missing Fields', 'Please fill in both title and message.');
                 return;
@@ -665,126 +663,41 @@
             const originalText = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Sending...';
-
             try {
-                const user = await window.auth.getCurrentUser();
-                if (!user) {
-                    showModal('error', 'Not Logged In', 'You must be logged in to send announcements.');
-                    return;
-                }
-
-                // Insert announcement into database
-                const { error: insertError } = await supabaseClient
-                    .from('announcements')
-                    .insert([{
-                        title: title,
-                        message: message,
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                if (!session?.access_token) throw new Error('Please sign in again.');
+                const response = await fetch('/api/send-announcement', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + session.access_token
+                    },
+                    body: JSON.stringify({
+                        title,
+                        message,
                         expires_at: expires || null,
-                        send_email: sendEmail,
-                        sent_by: user.id
-                    }]);
+                        send_email: sendEmail
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.error || 'Announcement could not be sent.');
 
-                if (insertError) {
-                    console.error('Insert error:', insertError);
-                    showModal('error', 'Database Error', 'Failed to save announcement: ' + insertError.message);
-                    return;
-                }
-
-                // Get all students
-                const { data: students, error: studentError } = await supabaseClient
-                    .from('students')
-                    .select('user_id, email, full_name');
-
-                if (studentError) {
-                    console.error('Student fetch error:', studentError);
-                    showModal('error', 'Student Error', 'Failed to fetch students: ' + studentError.message);
-                    return;
-                }
-
-                // Create notifications for each student
-                let notifError = false;
-                let notifCount = 0;
-                for (const student of students) {
-                    if (!student.user_id) continue;
-                    const { error: notifErr } = await supabaseClient
-                        .from('notifications')
-                        .insert([{
-                            user_id: student.user_id,
-                            title: '📢 ' + title,
-                            message: message,
-                            type: 'announcement',
-                            link: '/student/dashboard.html'
-                        }]);
-                    if (notifErr) {
-                        console.error('Notification error:', notifErr);
-                        notifError = true;
-                    } else {
-                        notifCount++;
-                    }
-                }
-
-                // Send emails if enabled
-                let emailError = false;
-                let emailCount = 0;
-                if (sendEmail && students.length > 0) {
-                    try {
-                        const { data: { session } } = await supabaseClient.auth.getSession();
-                        if (!session?.access_token) throw new Error('Please sign in again.');
-                        const emailResponse = await fetch('/api/send-announcement', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${session.access_token}`
-                            },
-                            body: JSON.stringify({ title: title, message: message })
-                        });
-                        const emailData = await emailResponse.json();
-                        if (!emailResponse.ok) {
-                            emailError = true;
-                            console.error('Email send failed:', emailData);
-                        } else {
-                            emailCount = emailData.sentCount || 0;
-                        }
-                    } catch (err) {
-                        emailError = true;
-                        console.error('Email error:', err);
-                    }
-                }
-
-                // Reset form
                 document.getElementById('announcementTitle').value = '';
                 document.getElementById('announcementMessage').value = '';
                 document.getElementById('announcementExpires').value = '';
                 document.getElementById('sendEmail').checked = false;
 
-                // Build modal details
-                let details = '';
-                if (sendEmail) {
-                    details += `📧 Emails sent: ${emailCount} of ${students.length} students<br>`;
-                }
-                details += ` In-app notifications: ${notifCount} of ${students.length} students`;
-
-                if (notifError || emailError) {
-                    showModal(
-                        'warning',
-                        'Partial Success',
-                        `Announcement created but some deliveries failed.`,
-                        details
-                    );
+                let details = 'In-app notifications: ' + result.notificationCount + ' of ' + result.studentCount + ' students';
+                if (sendEmail) details += '<br>Emails sent: ' + result.emailCount + ' of ' + result.emailRecipientCount;
+                if (result.notificationFailed || result.emailFailed) {
+                    showModal('warning', 'Partial Success', 'Announcement saved, but some deliveries failed.', details);
                 } else {
-                    showModal(
-                        'success',
-                        'Announcement Sent!',
-                        `✅ Announcement sent to ${students.length} students.`,
-                        details
-                    );
+                    showModal('success', 'Announcement Sent!', 'Announcement sent to ' + result.studentCount + ' students.', details);
                 }
-
                 await loadAnnouncements();
-
             } catch (err) {
-                console.error('Send error:', err);
-                showModal('error', 'Failed', 'Failed to send announcement: ' + err.message);
+                console.error('Send announcement error:', err);
+                showModal('error', 'Failed', err.message || 'Failed to send announcement.');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalText;
