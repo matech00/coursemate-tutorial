@@ -529,7 +529,18 @@
                 } catch (e) { console.error(e); showToast('PDF failed.', 'warning'); }
                 var u = await supabaseClient.from('logbook_orders').update({ status: 'ready', printed_by: CURRENT_ADMIN_EMAIL, printed_at: new Date().toISOString(), print_count: (order.print_count || 0) + 1 }).eq('order_number', orderNumber);
                 if (u.error) { showToast('Update failed.', 'error'); return; }
-                try { await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'ready_for_pickup', to: order.email, full_name: order.student_name, order_number: order.order_number, logbook_code: order.logbook_code, logbook_name: order.logbook_name, pickup_location: PICKUP_LOCATION }) }); showToast('Ready. Email sent.', 'success'); }
+                try {
+                    var sessionResult = await supabaseClient.auth.getSession();
+                    var accessToken = sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
+                    if (!accessToken) throw new Error('Administrator session expired.');
+                    var emailResponse = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+                        body: JSON.stringify({ type: 'ready_for_pickup', order_number: order.order_number, pickup_location: PICKUP_LOCATION })
+                    });
+                    if (!emailResponse.ok) throw new Error('Email service rejected the request.');
+                    showToast('Ready. Email sent.', 'success');
+                }
                 catch (e) { showToast('Email failed.', 'warning'); }
                 loadAll();
             });
