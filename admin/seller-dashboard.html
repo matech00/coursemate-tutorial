@@ -307,21 +307,22 @@
         async function markHandedOver(orderNumber) {
             closeModal();
             try {
-                var r = await supabaseClient
-                    .from('logbook_orders')
-                    .update({
-                        status: 'collected',
-                        picked_up_at: new Date().toISOString(),
-                        picked_up_by: sellerCode
-                    })
-                    .eq('order_number', orderNumber);
-
-                if (r.error) throw r.error;
+                if (!sellerAccessToken) throw new Error('Please log in again.');
+                var response = await fetch('/api/seller-handover', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + sellerAccessToken
+                    },
+                    body: JSON.stringify({ order_number: orderNumber })
+                });
+                var result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Could not update sale.');
                 showToast('Logbook marked as handed over.', 'success');
                 loadSellerData();
             } catch (err) {
                 console.error('Update error:', err);
-                showToast('Failed to update. Try again.', 'error');
+                showToast(err.message || 'Failed to update. Try again.', 'error');
             }
         }
 
