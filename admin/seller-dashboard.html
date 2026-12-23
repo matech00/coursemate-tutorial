@@ -166,6 +166,7 @@
         var sellerCode = null;
         var sellerName = null;
         var currentOrders = [];
+        var sellerAccessToken = null;
 
         function showToast(message, type) {
             type = type || 'info';
@@ -188,7 +189,8 @@
             return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
-        function logout() {
+        async function logout() {
+            await supabaseClient.auth.signOut();
             localStorage.removeItem('isSeller');
             localStorage.removeItem('sellerCode');
             localStorage.removeItem('sellerName');
@@ -203,34 +205,36 @@
         }
 
         async function loadSellerData() {
-            sellerCode = localStorage.getItem('sellerCode');
-            sellerName = localStorage.getItem('sellerName');
-
-            if (!sellerCode) {
-                showToast('Not logged in as seller. Redirecting...', 'error');
-                setTimeout(function() { window.location.href = '../login.html'; }, 1500);
-                return;
-            }
-
-            document.getElementById('sellerBadge').textContent = sellerName + ' (' + sellerCode + ')';
-
-            // Fetch all orders from this seller
             try {
-                var r = await supabaseClient
-                    .from('logbook_orders')
-                    .select('*')
+                var sessionResult = await supabaseClient.auth.getSession();
+                var session = sessionResult.data && sessionResult.data.session;
+                if (!session || !session.user) throw new Error('Please log in again.');
+                sellerAccessToken = session.access_token;
+
+                var sellerResult = await supabaseClient.from('sellers')
+                    .select('seller_code,name').eq('user_id', session.user.id).maybeSingle();
+                if (sellerResult.error || !sellerResult.data) throw new Error('Seller account not found.');
+                sellerCode = sellerResult.data.seller_code;
+                sellerName = sellerResult.data.name;
+                localStorage.setItem('sellerCode', sellerCode);
+                localStorage.setItem('sellerName', sellerName);
+                document.getElementById('sellerBadge').textContent = sellerName + ' (' + sellerCode + ')';
+
+                var r = await supabaseClient.from('logbook_orders')
+                    .select('order_number,student_name,email,logbook_code,amount,order_date,status')
                     .eq('referrer_code', sellerCode)
                     .in('status', ['paid_instant', 'collected'])
                     .order('order_date', { ascending: false });
-
                 if (r.error) throw r.error;
                 currentOrders = r.data || [];
-
                 renderStats(currentOrders);
                 renderSalesTable(currentOrders);
             } catch (err) {
-                console.error('Load error:', err);
-                document.getElementById('salesTableContent').innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Failed to load sales.</p></div>';
+                console.error('Seller dashboard load error:', err);
+                document.getElementById('salesTableContent').innerHTML = '<div class="empty-state"><p>' + escapeHtml(err.message || 'Failed to load sales.') + '</p></div>';
+                if (err.message === 'Please log in again.' || err.message === 'Seller account not found.') {
+                    setTimeout(function() { window.location.href = '../login.html'; }, 1200);
+                }
             }
         }
 
