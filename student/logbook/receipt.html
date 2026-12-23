@@ -184,24 +184,20 @@
                 return;
             }
 
-            // ✅ VERIFY PAYMENT STATUS FROM DATABASE
+            // Verify the receipt using the exact order number and buyer email.
             try {
-                var result = await supabaseClient
-                    .from('logbook_orders')
-                    .select('*')
-                    .eq('order_number', order.instantId)
-                    .single();
-
-                if (result.error || !result.data) {
-                    showError('We couldn\'t verify your payment. Please contact support.');
+                var response = await fetch(window.location.origin + '/api/lookup-logbook-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_number: order.instantId, email: order.email })
+                });
+                var payload = await response.json();
+                if (!response.ok || !payload.order) {
+                    showError(payload.error || 'We couldn\'t verify your payment. Please contact support.');
                     return;
                 }
-
-                var dbOrder = result.data;
-
-                // ✅ ONLY show the receipt if the payment is confirmed
-                if (dbOrder.status === 'paid_instant') {
-                    // Also verify the amount matches (security check)
+                var dbOrder = payload.order;
+                if (dbOrder.status === 'paid_instant' || dbOrder.status === 'collected') {
                     if (Number(dbOrder.amount) !== Number(order.amount)) {
                         showError('Receipt data mismatch. Please contact support.');
                         return;
@@ -210,7 +206,6 @@
                 } else if (dbOrder.status === 'pending') {
                     showPending();
                 } else {
-                    // Order exists but wasn't for instant buy, or was cancelled
                     showError('This order is not an instant purchase.');
                 }
             } catch (err) {
