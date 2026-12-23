@@ -123,7 +123,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF COALESCE(auth.role(), '') <> 'service_role'
+  IF COALESCE(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
      AND NOT public.is_course_admin()
      AND (
        NEW.payment_status IS DISTINCT FROM OLD.payment_status
