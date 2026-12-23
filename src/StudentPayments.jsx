@@ -103,12 +103,17 @@ export default function StudentPayments() {
     };
   }, []);
 
-  async function verifyPaymentBackend(userId, plan, amount, reference) {
+  async function verifyPaymentBackend(plan, reference) {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Your session has expired. Please sign in again.");
       const response = await fetch("/api/verify-payment", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, plan, amount, reference })
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + session.access_token
+        },
+        body: JSON.stringify({ plan, reference })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Payment verification failed");
@@ -146,7 +151,7 @@ export default function StudentPayments() {
           { display_name: "User ID", variable_name: "user_id", value: student.userId }
         ]
       },
-      callback: response => verifyPaymentBackend(student.userId, plan, amount, response.reference),
+      callback: response => verifyPaymentBackend(plan, response.reference),
       onClose: () => { setPaying(false); window.alert("Payment cancelled."); }
     });
     handler.openIframe();
