@@ -4,9 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#008751" />
-    <title>CourseMate Tutorial</title>
+    <title>CourseMate Tutorial – Master Your Undergraduate Courses</title>
+    <meta name="description" content="Expert-led tutorial sessions and practical logbooks for undergraduate students." />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = { theme: { extend: { colors: { primary: {
+        50: '#E8F5E9', 100: '#C8E6C9', 200: '#A5D6A7', 300: '#81C784',
+        400: '#66BB6A', 500: '#008751', 600: '#007A48', 700: '#006D3F',
+        800: '#005B34', 900: '#004A2A'
+      } } } } };
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   </head>
-  <body>
+  <body class="bg-white">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
