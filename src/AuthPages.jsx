@@ -250,7 +250,93 @@ function ResetPasswordPage() {
   </div>;
 }
 
+
+function CompleteProfilePage() {
+  const source=new URLSearchParams(window.location.search).get("source")||"tutorial";
+  const [phone,setPhone]=useState("");
+  const [department,setDepartment]=useState("");
+  const [program,setProgram]=useState("");
+  const [level,setLevel]=useState("");
+  const [departments,setDepartments]=useState([]);
+  const [programs,setPrograms]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(true);
+
+  useEffect(()=>{
+    let active=true;
+    async function init(){
+      try{
+        const {data:{user},error:authError}=await supabase.auth.getUser();
+        if(authError) throw authError;
+        if(!user){window.location.href="/login.html";return;}
+        const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
+        if(studentError) throw studentError;
+        if(student&&student.is_tutorial_student===false&&source!=="tutorial"){window.location.href="/student/logbook/shop.html";return;}
+        if(student?.is_tutorial_student===true){
+          if(student.phone&&student.department&&student.program&&student.level){
+            window.location.href=["paid","monthly_active"].includes(student.payment_status)?"/student/dashboard.html":"/payment.html";return;
+          }
+        }
+        const {data:rows,error:deptError}=await supabase.from("departments").select("id,name").order("name");
+        if(deptError) throw deptError;
+        if(!active)return;
+        setDepartments(rows||[]);
+        if(student?.phone)setPhone(student.phone);
+      }catch(err){if(active)setError("Could not load your profile: "+err.message);}
+      finally{if(active)setLoading(false);}
+    }
+    init();return()=>{active=false;};
+  },[source]);
+
+  useEffect(()=>{
+    let active=true;setPrograms([]);setProgram("");
+    if(!department)return;
+    supabase.from("programs").select("id,name").eq("department_id",department).order("name").then(({data,error:loadError})=>{
+      if(!active)return;
+      if(loadError)setError("Could not load programs: "+loadError.message);
+      else setPrograms(data||[]);
+    });
+    return()=>{active=false;};
+  },[department]);
+
+  async function submit(event){
+    event.preventDefault();setError("");
+    if(!phone.trim()||!department||!program||!level){setError("Please fill in all fields.");return;}
+    setBusy(true);
+    try{
+      const {data:refreshedData,error:refreshError}=await supabase.auth.refreshSession();
+      if(refreshError)throw new Error("Your sign-in session has expired. Please sign in again.");
+      const accessToken=refreshedData?.session?.access_token;
+      if(!accessToken)throw new Error("Your sign-in session has expired. Please sign in again.");
+      const response=await fetch("/api/complete-student-profile",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},body:JSON.stringify({phone:phone.trim(),department:departments.find(x=>x.id===department)?.name||"",program:programs.find(x=>x.id===program)?.name||"",level})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"Profile could not be saved.");
+      const {data:{user}}=await supabase.auth.getUser();
+      const {data:savedStudent,error:savedError}=await supabase.from("students").select("payment_status").eq("user_id",user.id).maybeSingle();
+      if(savedError)throw savedError;
+      window.location.href=["paid","monthly_active"].includes(savedStudent?.payment_status)?"/student/dashboard.html":"/payment.html";
+    }catch(err){setError("Failed to save profile: "+err.message);}
+    finally{setBusy(false);}
+  }
+
+  return <div className="min-h-screen">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 h-16 flex items-center px-4 md:px-8 shadow-sm"><div className="max-w-7xl w-full mx-auto flex justify-between items-center"><a href="/" className="text-2xl font-bold text-primary-500">Course<span className="font-light text-gray-600">Mate</span></a><div className="flex items-center gap-4"><a href="/login.html" className="text-sm text-gray-600 hover:text-primary-500 transition font-medium">Login</a><a href="/" className="text-sm text-gray-600 hover:text-primary-500 transition font-medium"><i className="fas fa-home" /> Home</a></div></div></nav>
+    <div className="bg-gradient-to-b from-primary-50 to-white min-h-screen flex items-center justify-center px-4 pt-20 pb-10"><main className="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 sm:p-8 border border-gray-100">
+      <div className="text-center mb-8"><div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4 text-primary-500 text-2xl"><i className="fas fa-user-edit" /></div><h2 className="text-2xl font-bold text-gray-900">Complete Your Profile</h2><p className="text-gray-600 mt-1 text-sm">Tell us a bit more about you to continue with tutorial enrollment.</p></div>
+      {loading?<p className="text-center text-gray-500 py-5">Loading your profile...</p>:<form onSubmit={submit}>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="phone">Phone Number <span className="text-red-500">*</span></label><input id="phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="080 123 4567" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow" required /></div>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="department">Department <span className="text-red-500">*</span></label><select id="department" value={department} onChange={e=>setDepartment(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow bg-white" required><option value="">Select Department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="program">Program <span className="text-red-500">*</span></label><select id="program" value={program} onChange={e=>setProgram(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow bg-white" required><option value="">Select Program</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="level">Level <span className="text-red-500">*</span></label><select id="level" value={level} onChange={e=>setLevel(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow bg-white" required><option value="">Select Level</option>{["100L","200L","300L","400L","500L"].map(x=><option key={x} value={x}>{x.replace("L"," Level")}</option>)}</select></div>
+        {error&&<p role="alert" className="text-sm text-red-600 mb-4">{error}</p>}
+        <button disabled={busy} type="submit" className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-60 font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2"><i className="fas fa-save" />{busy?"Saving...":"Save & Continue"}</button>
+      </form>}
+    </main></div>
+  </div>;
+}
+
 export default function AuthPages() {
   const path = window.location.pathname.toLowerCase();
-  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  return <LoginPage />;
+  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  if (path.endsWith("/complete-profile.html")) return <CompleteProfilePage />;\n  return <LoginPage />;
 }
