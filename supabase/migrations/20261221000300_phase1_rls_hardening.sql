@@ -3,7 +3,11 @@
 -- Logbook orders and sellers are intentionally deferred to Phase 2 because
 -- their current anonymous checkout and seller-directory flows need API/UI changes first.
 
-CREATE OR REPLACE FUNCTION public.is_course_admin()
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.is_course_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -18,7 +22,7 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_course_super_admin()
+CREATE OR REPLACE FUNCTION private.is_course_super_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -33,10 +37,10 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_course_admin() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_course_super_admin() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_course_admin() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_course_super_admin() TO authenticated;
+REVOKE ALL ON FUNCTION private.is_course_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.is_course_super_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_course_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_course_super_admin() TO authenticated;
 
 -- Remove permissive legacy policies on the tables covered by this phase.
 DO $$
@@ -72,11 +76,11 @@ ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 -- Admin directory: users see their own admin record; admins see the directory.
 CREATE POLICY admins_select ON public.admins
 FOR SELECT TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin());
 
 CREATE POLICY admins_super_insert ON public.admins
 FOR INSERT TO authenticated
-WITH CHECK (public.is_course_super_admin());
+WITH CHECK (private.is_course_super_admin());
 
 CREATE POLICY admins_super_update ON public.admins
 FOR UPDATE TO authenticated
@@ -116,7 +120,7 @@ FOR DELETE TO authenticated
 USING (public.is_course_admin());
 
 -- Prevent a student from editing billing/identity fields through a broad row update.
-CREATE OR REPLACE FUNCTION public.guard_student_billing_fields()
+CREATE OR REPLACE FUNCTION private.guard_student_billing_fields()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -144,7 +148,7 @@ $$;
 DROP TRIGGER IF EXISTS guard_student_billing_fields ON public.students;
 CREATE TRIGGER guard_student_billing_fields
 BEFORE UPDATE ON public.students
-FOR EACH ROW EXECUTE FUNCTION public.guard_student_billing_fields();
+FOR EACH ROW EXECUTE FUNCTION private.guard_student_billing_fields();
 
 -- Payments are read-only to browser clients. The service-role payment RPC owns writes.
 CREATE POLICY payments_select_own_or_admin ON public.payments
@@ -297,7 +301,7 @@ $$;
 -- These are trigger-only functions; normal API roles must not invoke them directly.
 REVOKE ALL ON FUNCTION public.notify_admins_on_feedback() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.notify_admins_on_absent_attendance() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.guard_student_billing_fields() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.guard_student_billing_fields() FROM PUBLIC, anon, authenticated;
 
 -- The summary routine is not a browser RPC. Keep it unavailable to anon/authenticated.
 REVOKE ALL ON FUNCTION public.send_attendance_summary() FROM PUBLIC, anon, authenticated;
