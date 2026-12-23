@@ -329,99 +329,88 @@
             var itemCodes = cartItems.map(function(i) { return i.code; }).join(', ');
             var itemNames = cartItems.map(function(i) { return i.code + ' - ' + i.name; }).join(' | ');
 
-            // Save order to database
-            supabaseClient
-                .from('logbook_orders')
-                .insert([{
-                    order_number: orderNumber,
+            // Create the order server-side; prices and logbook names are read from the database.
+            fetch(window.location.origin + '/api/create-logbook-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    order_type: 'normal',
                     student_name: studentName,
                     matric_number: matricNumber,
                     email: email,
                     phone: phone,
                     department: department,
-                    study_centre: studyCentre,
                     programme: programme,
                     level: level,
                     student_group: group,
-                    logbook_code: itemCodes,
-                    logbook_name: itemNames,
-                    amount: totalAmount,
-                    order_date: new Date().toISOString(),
-                    delivery_date: deliveryDate.toISOString(),
-                    status: 'pending',
-                    order_type: 'normal'
-                }])
-                .select()
-                .single()
-                .then(function(result) {
-                    if (result.error) throw result.error;
+                    study_centre: studyCentre,
+                    logbook_codes: cartItems.map(function(item) { return item.code; })
+                })
+            }).then(async function(orderResponse) {
+                var payload = await orderResponse.json();
+                if (!orderResponse.ok || !payload.order) throw new Error(payload.error || 'Could not create order.');
+                var order = payload.order;
+                var reference = 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000000);
+                var handler = PaystackPop.setup({
+                    key: PAYSTACK_KEY,
+                    email: order.email,
+                    amount: Number(order.amount) * 100,
+                    currency: 'NGN',
+                    ref: reference,
+                    metadata: {
+                        custom_fields: [
+                            { display_name: "Order Number", variable_name: "order_number", value: order.order_number },
+                            { display_name: "Items", variable_name: "items", value: order.logbook_code }
+                        ]
+                    },
+                    callback: async function(response) {
+                        try {
+                            var verifyResponse = await fetch(window.location.origin + '/api/verify-logbook-payment', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ order_number: order.order_number, reference: response.reference })
+                            });
+                            var verified = await verifyResponse.json();
+                            if (!verifyResponse.ok || !verified.success) throw new Error(verified.error || 'Payment verification is pending.');
 
-                    var reference = 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-
-                    var handler = PaystackPop.setup({
-                        key: PAYSTACK_KEY,
-                        email: email,
-                        amount: totalAmount * 100,
-                        currency: 'NGN',
-                        ref: reference,
-                        metadata: {
-                            custom_fields: [
-                                { display_name: "Order Number", variable_name: "order_number", value: orderNumber },
-                                { display_name: "Items", variable_name: "items", value: itemCodes }
-                            ]
-                        },
-                        callback: function(response) {
-                            supabaseClient
-                                .from('logbook_orders')
-                                .update({
-                                    payment_reference: response.reference,
-                                    status: 'accepted'
-                                })
-                                .eq('order_number', orderNumber)
-                                .then(function() {
-                                    // Save last order data
-                                    sessionStorage.setItem('lastOrder', JSON.stringify({
-                                        orderNumber: orderNumber,
-                                        studentName: studentName,
-                                        email: email,
-                                        logbook: itemCodes,
-                                        logbookName: itemNames,
-                                        itemsCount: cartItems.length,
-                                        amount: totalAmount,
-                                        orderDate: new Date().toLocaleDateString(),
-                                        deliveryDate: deliveryDate.toLocaleDateString()
-                                    }));
-
-                                    localStorage.setItem('studentEmail', email);
-                                    localStorage.setItem('studentName', studentName);
-
-                                    // Clear cart
-                                    clearCart();
-
-                                    window.location.href = 'confirmation.html';
-                                })
-                                .catch(function() {
-                                    clearCart();
-                                    window.location.href = 'confirmation.html';
-                                });
-                        },
-                        onClose: function() {
-                            showToast('Payment cancelled. Try again.', 'warning');
+                            sessionStorage.setItem('lastOrder', JSON.stringify({
+                                orderNumber: order.order_number,
+                                studentName: order.student_name,
+                                email: order.email,
+                                logbook: order.logbook_code,
+                                logbookName: order.logbook_name,
+                                itemsCount: cartItems.length,
+                                amount: order.amount,
+                                orderDate: new Date(order.order_date).toLocaleDateString(),
+                                deliveryDate: order.delivery_date ? new Date(order.delivery_date).toLocaleDateString() : ''
+                            }));
+                            localStorage.setItem('studentEmail', order.email);
+                            localStorage.setItem('studentName', order.student_name);
+                            clearCart();
+                            window.location.href = 'confirmation.html';
+                        } catch (error) {
+                            console.error('Payment confirmation error:', error);
+                            showToast('Payment was received but confirmation is pending. Keep reference: ' + response.reference, 'error');
                             payBtn.disabled = false;
-                            payBtn.innerHTML = '<i class="fas fa-credit-card"></i> Pay Now';
+                            payBtn.innerHTML = '<i class="fas fa-credit-card"></i> Retry Confirmation';
                             statusDiv.classList.add('hidden');
                         }
-                    });
-
-                    handler.openIframe();
-                })
-                .catch(function(error) {
-                    console.error('Order error:', error);
-                    showToast('Failed to place order: ' + (error.message || 'Unknown error'), 'error');
-                    payBtn.disabled = false;
-                    payBtn.innerHTML = '<i class="fas fa-credit-card"></i> Pay Now';
-                    statusDiv.classList.add('hidden');
+                    },
+                    onClose: function() {
+                        showToast('Payment cancelled. Your pending order has not been paid.', 'warning');
+                        payBtn.disabled = false;
+                        payBtn.innerHTML = '<i class="fas fa-credit-card"></i> Pay Now';
+                        statusDiv.classList.add('hidden');
+                    }
                 });
+                handler.openIframe();
+            }).catch(function(error) {
+                console.error('Order creation error:', error);
+                showToast('Failed to create order: ' + (error.message || 'Unknown error'), 'error');
+                payBtn.disabled = false;
+                payBtn.innerHTML = '<i class="fas fa-credit-card"></i> Pay Now';
+                statusDiv.classList.add('hidden');
+            });
         });
 
         // ============================================================
