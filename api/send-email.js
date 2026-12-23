@@ -66,9 +66,9 @@ module.exports = async function handler(req, res) {
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
             const { data: order } = await supabase.from('logbook_orders')
-                .select('order_number,email,student_name,logbook_code,logbook_name,amount')
+                .select('order_number,email,student_name,logbook_code,logbook_name,amount,status')
                 .eq('order_number', orderNumber).maybeSingle();
-            if (!order || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
+            if (!order || order.status !== 'accepted' || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
             await mailer.sendMail({
                 from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
                 subject: 'Order Received - ' + order.order_number,
