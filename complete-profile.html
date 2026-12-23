@@ -127,8 +127,12 @@
                 if (!student.phone || !student.department || !student.program || !student.level) {
                     return true; // Stay on this page
                 }
-                // Profile complete, go to payment
-                window.location.href = 'payment.html';
+                // Profile complete and already paid → dashboard; otherwise → payment.
+                if (student.payment_status === 'paid' || student.payment_status === 'monthly_active') {
+                    window.location.href = 'student/dashboard.html';
+                } else {
+                    window.location.href = 'payment.html';
+                }
                 return false;
             }
 
@@ -245,8 +249,19 @@
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Profile could not be saved.');
 
-                // Redirect to payment
-                window.location.href = 'payment.html';
+                // If payment was already completed, continue to the dashboard.
+                const { data: savedStudent, error: savedStudentError } = await supabaseClient
+                    .from('students')
+                    .select('payment_status')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+                if (savedStudentError) throw savedStudentError;
+
+                if (savedStudent?.payment_status === 'paid' || savedStudent?.payment_status === 'monthly_active') {
+                    window.location.href = 'student/dashboard.html';
+                } else {
+                    window.location.href = 'payment.html';
+                }
 
             } catch (err) {
                 console.error('Save error:', err);
