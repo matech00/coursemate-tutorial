@@ -332,41 +332,34 @@
             container.innerHTML = html;
         }
 
-        function loadMyOrders() {
-            var email = null;
+        async function loadMyOrders() {
             var orderData = sessionStorage.getItem('lastOrder');
-            if (orderData) { try { email = JSON.parse(orderData).email; } catch(e) {} }
-            if (!email) email = localStorage.getItem('studentEmail');
-            if (!email) {
-                document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">No email on file.</p>';
+            if (!orderData) {
+                document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">Use your order number and checkout email on the My Orders page to look up an order.</p>';
                 return;
             }
-            supabaseClient.from('logbook_orders')
-                .select('order_number, logbook_code, logbook_name, amount, status, order_date')
-                .eq('email', email).order('order_date', { ascending: false })
-                .then(function(result) {
-                    var orders = result.data || [];
-                    if (orders.length === 0) {
-                        document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">You have no previous orders.</p>';
-                        return;
-                    }
-                    var html = '<table class="history-table"><thead><tr><th>Logbook</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody>';
-                    orders.forEach(function(o) {
-                        var badge = STATUS_BADGE[o.status] || 'badge-accepted';
-                        var label = STATUS_LABELS[o.status] || o.status;
-                        html += '<tr>' +
-                            '<td data-label="Logbook">' + (o.logbook_code || '---') + '</td>' +
-                            '<td data-label="Amount">₦' + (o.amount ? o.amount.toLocaleString() : '0') + '</td>' +
-                            '<td data-label="Date">' + (o.order_date ? new Date(o.order_date).toLocaleDateString() : '---') + '</td>' +
-                            '<td data-label="Status"><span class="badge ' + badge + '">' + label + '</span></td>' +
-                        '</tr>';
-                    });
-                    html += '</tbody></table>';
-                    document.getElementById('myOrdersContent').innerHTML = html;
-                })
-                .catch(function() {
-                    document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">Failed to load history.</p>';
+            try {
+                var order = JSON.parse(orderData);
+                var response = await fetch(window.location.origin + '/api/lookup-logbook-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_number: order.orderNumber, email: order.email })
                 });
+                var payload = await response.json();
+                if (!response.ok || !payload.order) throw new Error('Order history is unavailable.');
+                var o = payload.order;
+                var badge = STATUS_BADGE[o.status] || 'badge-accepted';
+                var label = STATUS_LABELS[o.status] || o.status;
+                document.getElementById('myOrdersContent').innerHTML =
+                    '<table class="history-table"><thead><tr><th>Logbook</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody><tr>' +
+                    '<td data-label="Logbook">' + escapeHtml(o.logbook_code || '---') + '</td>' +
+                    '<td data-label="Amount">₦' + Number(o.amount || 0).toLocaleString() + '</td>' +
+                    '<td data-label="Date">' + (o.order_date ? new Date(o.order_date).toLocaleDateString() : '---') + '</td>' +
+                    '<td data-label="Status"><span class="badge ' + badge + '">' + escapeHtml(label) + '</span></td>' +
+                    '</tr></tbody></table>';
+            } catch (error) {
+                document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">Could not load this order.</p>';
+            }
         }
 
         function openFeedbackForm() {
