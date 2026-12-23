@@ -310,9 +310,9 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $body$
   SELECT public.is_course_super_admin();
-$;
+$body$;
 REVOKE ALL ON FUNCTION public.is_super_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
 
@@ -327,7 +327,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $body$
 DECLARE
   total_students integer;
   present_count integer;
@@ -381,7 +381,7 @@ BEGIN
     END IF;
   END LOOP;
 END;
-$;
+$body$;
 REVOKE ALL ON FUNCTION public.send_attendance_summary() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.send_attendance_summary() TO service_role;
 
