@@ -1,4 +1,4 @@
-const nodemailer = require('nodemailer');
+require('nodemailer/lib/shared/objects'); // Ensure Vercel traces Nodemailer's shared runtime helper.\nconst nodemailer = require('nodemailer');
 const { createClient } = require('@supabase/supabase-js');
 
 const SITE_ORIGIN = 'https://coursemate-tutorial.vercel.app';
