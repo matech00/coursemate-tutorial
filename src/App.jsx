@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import AuthPages from "./AuthPages.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -670,6 +671,8 @@ function useOriginalHomepageBehaviour() {
 }
 
 export default function App() {
+  const path = window.location.pathname.toLowerCase();
+  if (path.endsWith("/login.html") || path.endsWith("/register.html")) return <AuthPages />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
