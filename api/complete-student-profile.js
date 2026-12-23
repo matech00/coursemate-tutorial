@@ -1,0 +1,100 @@
+const { createClient } = require('@supabase/supabase-js');
+
+const ALLOWED_ORIGIN = 'https://coursemate-tutorial.vercel.app';
+
+function send(res, status, body) {
+    return res.status(status).json(body);
+}
+
+module.exports = async function handler(req, res) {
+    res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Vary', 'Origin');
+
+    if (req.headers.origin && req.headers.origin !== ALLOWED_ORIGIN) {
+        return send(res, 403, { error: 'Origin not allowed' });
+    }
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', 'POST, OPTIONS');
+        return send(res, 405, { error: 'Method not allowed' });
+    }
+
+    const tokenMatch = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    if (!tokenMatch) return send(res, 401, { error: 'Authentication required' });
+
+    const { phone, department, program, level } = req.body || {};
+    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+    const cleanDepartment = typeof department === 'string' ? department.trim() : '';
+    const cleanProgram = typeof program === 'string' ? program.trim() : '';
+    const cleanLevel = typeof level === 'string' ? level.trim() : '';
+    if (!cleanPhone || cleanPhone.length > 40 ||
+        !cleanDepartment || cleanDepartment.length > 160 ||
+        !cleanProgram || cleanProgram.length > 160 ||
+        !['100L', '200L', '300L', '400L', '500L'].includes(cleanLevel)) {
+        return send(res, 400, { error: 'Please provide a valid phone number, department, program and level.' });
+    }
+
+    const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('Student profile API is not configured.');
+        return send(res, 500, { error: 'Profile service is temporarily unavailable.' });
+    }
+
+    const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { autoRefreshToken: false, persistSession: false }
+    });
+
+    try {
+        const { data: authData, error: authError } = await db.auth.getUser(tokenMatch[1]);
+        const user = authData?.user;
+        if (authError || !user) return send(res, 401, { error: 'Your session is invalid or has expired.' });
+        if (!user.email) return send(res, 400, { error: 'Your account must have a verified email address.' });
+
+        const { data: existing, error: lookupError } = await db
+            .from('students')
+            .select('id, payment_status')
+            .eq('user_id', user.id)
+            .maybeSingle();
+        if (lookupError) throw lookupError;
+
+        if (existing) {
+            const update = {
+                phone: cleanPhone,
+                department: cleanDepartment,
+                program: cleanProgram,
+                level: cleanLevel,
+                is_tutorial_student: true
+            };
+            // Never downgrade an already activated student to pending.
+            if (!['paid', 'monthly_active'].includes(existing.payment_status)) {
+                update.payment_status = 'pending';
+            }
+            const { error: updateError } = await db
+                .from('students')
+                .update(update)
+                .eq('id', existing.id)
+                .eq('user_id', user.id);
+            if (updateError) throw updateError;
+        } else {
+            const { error: insertError } = await db.from('students').insert({
+                user_id: user.id,
+                full_name: user.user_metadata?.full_name || user.email.split('@')[0] || 'Student',
+                email: user.email,
+                phone: cleanPhone,
+                department: cleanDepartment,
+                program: cleanProgram,
+                level: cleanLevel,
+                payment_status: 'pending',
+                is_tutorial_student: true
+            });
+            if (insertError) throw insertError;
+        }
+
+        return send(res, 200, { success: true });
+    } catch (error) {
+        console.error('Student profile save failed:', error.message);
+        return send(res, 500, { error: 'Could not save your profile. Please try again.' });
+    }
+};
