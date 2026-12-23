@@ -136,7 +136,7 @@ function RegisterPage() {
       const {data,error:authError}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),phone:phone.trim(),role:"student"}}});
       if(authError)throw authError;
       if(!data.user)throw new Error("User creation failed.");
-      const {error:insertError}=await supabase.from("students").insert({user_id:data.user.id,full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),department:isTutorial?(departments.find(x=>x.id===department)?.name||""):"",program:isTutorial?(programs.find(x=>x.id===program)?.name||""):"",level:isTutorial?level:""});
+      const {error:insertError}=await supabase.from("students").insert({user_id:data.user.id,full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),is_tutorial_student:isTutorial,department:isTutorial?(departments.find(x=>x.id===department)?.name||""):"",program:isTutorial?(programs.find(x=>x.id===program)?.name||""):"",level:isTutorial?level:""});
       if(insertError)throw new Error("Account created but profile could not be saved: "+insertError.message);
       if(isTutorial)localStorage.setItem("isTutorialStudent","true");else localStorage.removeItem("isTutorialStudent");
       localStorage.setItem("studentEmail",email.trim());localStorage.setItem("studentName",fullName.trim());setSuccess(true);
