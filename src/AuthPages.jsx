@@ -336,7 +336,35 @@ function CompleteProfilePage() {
   </div>;
 }
 
+
+function GoogleSuccessPage() {
+  const [status,setStatus]=useState("Logging you in...");
+  useEffect(()=>{
+    let active=true;
+    async function redirect(){
+      try{
+        const {data:{session},error}=await supabase.auth.getSession();
+        if(error)throw error;
+        if(!session){window.location.href="/login.html";return;}
+        const user=session.user;
+        const {data:admin,error:adminError}=await supabase.from("admins").select("user_id").eq("user_id",user.id).maybeSingle();
+        if(adminError)throw adminError;
+        if(admin){window.location.href="/admin/dashboard.html";return;}
+        const {data:student,error:studentError}=await supabase.from("students").select("user_id,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
+        if(studentError)throw studentError;
+        if(!student){window.location.href="/complete-profile.html?source=tutorial";return;}
+        if(student.is_tutorial_student===false){window.location.href="/student/logbook/shop.html";return;}
+        if(!student.phone||!student.department||!student.program||!student.level){window.location.href="/complete-profile.html?source=tutorial";return;}
+        if(["pending","expired"].includes(student.payment_status)){window.location.href="/payment.html";return;}
+        window.location.href="/student/dashboard.html";
+      }catch(error){console.error("Redirect error:",error);if(active){setStatus("We could not complete sign-in. Redirecting to login...");window.location.href="/login.html";}}
+    }
+    redirect();return()=>{active=false;};
+  },[]);
+  return <div className="min-h-screen flex items-center justify-center text-center p-4" style={{background:"#f9fafb"}}><div><div className="inline-block w-10 h-10 border-4 border-gray-200 border-t-primary-500 rounded-full animate-spin" /><p className="text-gray-600 mt-4">{status}</p></div></div>;
+}
+
 export default function AuthPages() {
   const path = window.location.pathname.toLowerCase();
-  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  if (path.endsWith("/complete-profile.html")) return <CompleteProfilePage />;\n  return <LoginPage />;
+  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  if (path.endsWith("/complete-profile.html")) return <CompleteProfilePage />;\n  if (path.endsWith("/google-success.html")) return <GoogleSuccessPage />;\n  return <LoginPage />;
 }
