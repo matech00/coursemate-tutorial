@@ -416,6 +416,11 @@
                 </div>
             `;
             modal.classList.add('active');
+            // Payment is already verified and the student record activated.
+            // Continue automatically instead of leaving the student stuck here.
+            window.setTimeout(() => {
+                window.location.href = 'student/dashboard.html';
+            }, 1200);
         }
 
         // ============================================================
