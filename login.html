@@ -186,7 +186,7 @@
                     const { data: seller } = await window.supabaseClient
                         .from('sellers')
                         .select('id, seller_code, name')
-                        .eq('email', email)
+                        .eq('user_id', user.id)
                         .maybeSingle();
 
                     if (seller) {
