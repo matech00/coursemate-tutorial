@@ -50,11 +50,26 @@ WITH CHECK (public.is_course_super_admin());
 REVOKE ALL ON public.logbook_orders FROM anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.logbook_orders TO authenticated;
 
-CREATE POLICY logbook_orders_admin_manage
+CREATE POLICY logbook_orders_admin_select
 ON public.logbook_orders
-FOR ALL TO authenticated
+FOR SELECT TO authenticated
+USING (public.is_course_admin());
+
+CREATE POLICY logbook_orders_admin_insert
+ON public.logbook_orders
+FOR INSERT TO authenticated
+WITH CHECK (public.is_course_admin());
+
+CREATE POLICY logbook_orders_admin_update
+ON public.logbook_orders
+FOR UPDATE TO authenticated
 USING (public.is_course_admin())
 WITH CHECK (public.is_course_admin());
+
+CREATE POLICY logbook_orders_super_delete
+ON public.logbook_orders
+FOR DELETE TO authenticated
+USING (public.is_course_super_admin());
 
 CREATE POLICY logbook_orders_seller_read_own
 ON public.logbook_orders
