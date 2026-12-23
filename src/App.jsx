@@ -578,7 +578,7 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 function useOriginalHomepageBehaviour() {
   useEffect(() => {
     const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
-    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
     if (window.supabase && SUPABASE_ANON_KEY) window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const updateNavbar = () => {
