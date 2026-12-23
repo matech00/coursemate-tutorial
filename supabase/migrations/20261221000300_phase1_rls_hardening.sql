@@ -84,17 +84,17 @@ WITH CHECK (private.is_course_super_admin());
 
 CREATE POLICY admins_super_update ON public.admins
 FOR UPDATE TO authenticated
-USING (public.is_course_super_admin())
-WITH CHECK (public.is_course_super_admin());
+USING (private.is_course_super_admin())
+WITH CHECK (private.is_course_super_admin());
 
 CREATE POLICY admins_super_delete ON public.admins
 FOR DELETE TO authenticated
-USING (public.is_course_super_admin());
+USING (private.is_course_super_admin());
 
 -- Students: self-service profile access, admins retain management access.
 CREATE POLICY students_select ON public.students
 FOR SELECT TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin());
 
 CREATE POLICY students_insert_own_pending ON public.students
 FOR INSERT TO authenticated
@@ -112,12 +112,12 @@ WITH CHECK (
 
 CREATE POLICY students_update_own_or_admin ON public.students
 FOR UPDATE TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin())
-WITH CHECK (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin())
+WITH CHECK (user_id = auth.uid() OR private.is_course_admin());
 
 CREATE POLICY students_admin_delete ON public.students
 FOR DELETE TO authenticated
-USING (public.is_course_admin());
+USING (private.is_course_admin());
 
 -- Prevent a student from editing billing/identity fields through a broad row update.
 CREATE OR REPLACE FUNCTION private.guard_student_billing_fields()
@@ -128,7 +128,7 @@ SET search_path = ''
 AS $$
 BEGIN
   IF COALESCE(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
-     AND NOT public.is_course_admin()
+     AND NOT private.is_course_admin()
      AND (
        NEW.payment_status IS DISTINCT FROM OLD.payment_status
        OR NEW.student_id IS DISTINCT FROM OLD.student_id
@@ -153,17 +153,17 @@ FOR EACH ROW EXECUTE FUNCTION private.guard_student_billing_fields();
 -- Payments are read-only to browser clients. The service-role payment RPC owns writes.
 CREATE POLICY payments_select_own_or_admin ON public.payments
 FOR SELECT TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin());
 
 -- Attendance: students can read their own rows; admins manage records.
 CREATE POLICY attendance_select_own_or_admin ON public.attendance
 FOR SELECT TO authenticated
-USING (user_id = auth.uid() OR public.is_course_admin());
+USING (user_id = auth.uid() OR private.is_course_admin());
 
 CREATE POLICY attendance_admin_manage ON public.attendance
 FOR ALL TO authenticated
-USING (public.is_course_admin())
-WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin())
+WITH CHECK (private.is_course_admin());
 
 -- Announcements: authenticated users can read; admins publish and manage.
 CREATE POLICY announcements_select_authenticated ON public.announcements
@@ -172,34 +172,34 @@ USING (true);
 
 CREATE POLICY announcements_admin_manage ON public.announcements
 FOR ALL TO authenticated
-USING (public.is_course_admin())
-WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin())
+WITH CHECK (private.is_course_admin());
 
 -- Public reference catalogues; only admins can modify them.
 CREATE POLICY departments_public_read ON public.departments
 FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY departments_admin_manage ON public.departments
 FOR ALL TO authenticated
-USING (public.is_course_admin()) WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin()) WITH CHECK (private.is_course_admin());
 
 CREATE POLICY programs_public_read ON public.programs
 FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY programs_admin_manage ON public.programs
 FOR ALL TO authenticated
-USING (public.is_course_admin()) WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin()) WITH CHECK (private.is_course_admin());
 
 CREATE POLICY logbooks_public_read ON public.logbooks
 FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY logbooks_admin_manage ON public.logbooks
 FOR ALL TO authenticated
-USING (public.is_course_admin()) WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin()) WITH CHECK (private.is_course_admin());
 
 -- Settings currently contain public operational values (fees and class times), not secrets.
 CREATE POLICY settings_public_read ON public.settings
 FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY settings_admin_manage ON public.settings
 FOR ALL TO authenticated
-USING (public.is_course_admin()) WITH CHECK (public.is_course_admin());
+USING (private.is_course_admin()) WITH CHECK (private.is_course_admin());
 
 -- Feedback remains publicly submittable; only admins can read it.
 CREATE POLICY feedback_public_submit ON public.feedback
@@ -213,12 +213,12 @@ WITH CHECK (
 
 CREATE POLICY feedback_admin_read ON public.feedback
 FOR SELECT TO authenticated
-USING (public.is_course_admin());
+USING (private.is_course_admin());
 
 -- Email logs are private operational records.
 CREATE POLICY email_logs_admin_read ON public.email_logs
 FOR SELECT TO authenticated
-USING (public.is_course_admin());
+USING (private.is_course_admin());
 
 -- Notifications are private to each recipient; system writes occur in trusted triggers.
 CREATE POLICY notifications_select_own ON public.notifications
