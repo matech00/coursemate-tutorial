@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
         return send(res, 405, { error: 'Method not allowed' });
     }
 
-    const tokenMatch = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) return send(res, 401, { error: 'Authentication required' });
 
     const { phone, department, program, level } = req.body || {};
