@@ -1,99 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Redirecting...</title>
+    <meta name="theme-color" content="#008751" />
+    <title>Signing In | CourseMate</title>
+    <meta name="description" content="Completing your CourseMate sign-in." />
+    <link rel="icon" href="/assets/images/favicon.png" type="image/png" />
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/auth.js"></script>
-    <style>
-        body { background: #f9fafb; font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-        .spinner { display: inline-block; width: 40px; height: 40px; border: 4px solid #e5e7eb; border-top-color: #008751; border-radius: 50%; animation: spin 0.8s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .text-center { text-align: center; }
-        .text-muted { color: #6b7280; }
-        .mt-4 { margin-top: 1rem; }
-    </style>
-</head>
-<body>
-    <div class="text-center">
-        <div class="spinner"></div>
-        <p class="text-muted mt-4">Logging you in...</p>
-    </div>
-
     <script>
-        (async function() {
-            try {
-                const { data: { session }, error } = await window.supabaseClient.auth.getSession();
-                if (error) throw error;
-
-                if (!session) {
-                    window.location.href = 'login.html';
-                    return;
-                }
-
-                const user = session.user;
-
-                // Check if admin
-                const { data: admin } = await window.supabaseClient
-                    .from('admins')
-                    .select('user_id')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
-
-                if (admin) {
-                    window.location.href = 'admin/dashboard.html';
-                    return;
-                }
-
-                // Check if student record exists
-                const { data: student } = await window.supabaseClient
-                    .from('students')
-                    .select('user_id, is_tutorial_student, payment_status')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
-
-                // New Google accounts must complete their tutorial profile.
-                // The authenticated server endpoint creates/updates the student row safely.
-                if (!student) {
-                    window.location.href = 'complete-profile.html?source=tutorial';
-                    return;
-                }
-
-                // If logbook buyer (is_tutorial_student = false) → shop
-                if (student.is_tutorial_student === false) {
-                    window.location.href = 'student/logbook/shop.html';
-                    return;
-                }
-
-                // Google accounts must have a complete profile before payment or dashboard access.
-                const { data: profile, error: profileError } = await window.supabaseClient
-                    .from('students')
-                    .select('phone, department, program, level')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
-
-                if (profileError) throw profileError;
-                if (!profile || !profile.phone || !profile.department || !profile.program || !profile.level) {
-                    window.location.href = 'complete-profile.html?source=tutorial';
-                    return;
-                }
-
-                // If tutorial student → check payment
-                if (student.payment_status === 'pending' || student.payment_status === 'expired') {
-                    window.location.href = 'payment.html';
-                    return;
-                }
-
-                // Paid tutorial student → dashboard
-                window.location.href = 'student/dashboard.html';
-
-            } catch (err) {
-                console.error('Redirect error:', err);
-                window.location.href = 'login.html';
-            }
-        })();
+      tailwind.config = { theme: { extend: { colors: { primary: {
+        50: '#E8F5E9', 100: '#C8E6C9', 200: '#A5D6A7', 300: '#81C784',
+        400: '#66BB6A', 500: '#008751', 600: '#007A48', 700: '#006D3F',
+        800: '#005B34', 900: '#004A2A'
+      } } } } };
     </script>
-</body>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
