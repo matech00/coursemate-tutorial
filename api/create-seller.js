@@ -93,7 +93,8 @@ module.exports = async function handler(req, res) {
                 name: cleanName,
                 email: cleanEmail,
                 seller_code: cleanCode,
-                user_id: created.user.id
+                user_id: created.user.id,
+                password: '' // Legacy NOT NULL column; authentication is handled by Supabase Auth.
             })
             .select('id, name, email, seller_code')
             .single();
