@@ -67,21 +67,22 @@
                     return;
                 }
 
-                // If tutorial student → check payment
-                if (student.payment_status === 'pending' || student.payment_status === 'expired') {
-                    window.location.href = 'payment.html';
-                    return;
-                }
-
-                // Google account with an incomplete profile → profile completion.
-                const { data: profile } = await window.supabaseClient
+                // Google accounts must have a complete profile before payment or dashboard access.
+                const { data: profile, error: profileError } = await window.supabaseClient
                     .from('students')
                     .select('phone, department, program, level')
                     .eq('user_id', user.id)
                     .maybeSingle();
 
+                if (profileError) throw profileError;
                 if (!profile || !profile.phone || !profile.department || !profile.program || !profile.level) {
                     window.location.href = 'complete-profile.html?source=tutorial';
+                    return;
+                }
+
+                // If tutorial student → check payment
+                if (student.payment_status === 'pending' || student.payment_status === 'expired') {
+                    window.location.href = 'payment.html';
                     return;
                 }
 
