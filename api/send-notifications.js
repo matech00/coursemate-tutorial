@@ -14,10 +14,10 @@ module.exports = async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
-        const tokenMatch = (req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+        const tokenMatch = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
         if (!tokenMatch) return res.status(401).json({ error: 'Authentication required' });
         const { session_date } = req.body || {};
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(session_date || '')) return res.status(400).json({ error: 'A valid session_date is required' });
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(session_date || '')) return res.status(400).json({ error: 'A valid session_date is required' });
 
         const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GMAIL_APP_PASSWORD } = process.env;
         if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !GMAIL_APP_PASSWORD) return res.status(500).json({ error: 'Email service is not configured' });
@@ -35,7 +35,7 @@ module.exports = async function handler(req, res) {
         if (attendanceError) throw attendanceError;
 
         const attended = new Set((attendance || []).map(row => row.student_id));
-        const absent = (students || []).filter(student => !attended.has(student.id) && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(student.email || ''));
+        const absent = (students || []).filter(student => !attended.has(student.id) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(student.email || ''));
         if (absent.length > 300) return res.status(413).json({ error: 'Absent-student email batch exceeds the safe limit. Contact support.' });
 
         const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
