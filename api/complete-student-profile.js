@@ -65,12 +65,7 @@ module.exports = async function handler(req, res) {
                 department: cleanDepartment,
                 program: cleanProgram,
                 level: cleanLevel,
-                is_tutorial_student: true
             };
-            // Never downgrade an already activated student to pending.
-            if (!['paid', 'monthly_active'].includes(existing.payment_status)) {
-                update.payment_status = 'pending';
-            }
             const { error: updateError } = await db
                 .from('students')
                 .update(update)
