@@ -68,8 +68,6 @@ async function signUpStudent(email, password, fullName, phone, department, progr
                         department: department || '',
                         program: program || '',
                         level: level || '',
-                        payment_status: isTutorialStudent ? 'pending' : null,
-                        is_tutorial_student: isTutorialStudent
                     });
 
                 if (insertError) {
@@ -97,8 +95,6 @@ async function signUpStudent(email, password, fullName, phone, department, progr
                 department: department || '',
                 program: program || '',
                 level: level || '',
-                payment_status: isTutorialStudent ? 'pending' : null,
-                is_tutorial_student: isTutorialStudent
             });
 
         if (insertError) {
