@@ -11,7 +11,7 @@ function collectHtml(directory = root, found = []) {
     if (entry.isDirectory()) {
       collectHtml(absolute, found);
     } else if (entry.isFile() && extname(entry.name).toLowerCase() === ".html") {
-      const key = relative(root, absolute).split(sep).join("/").replace(/\\.html$/i, "");
+      const key = relative(root, absolute).split(sep).join("/").replace(/\.html$/i, "");
       found.push([key, absolute]);
     }
   }
