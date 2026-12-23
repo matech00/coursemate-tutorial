@@ -312,10 +312,10 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $body$
-  SELECT public.is_course_super_admin();
+  SELECT private.is_course_super_admin();
 $body$;
 REVOKE ALL ON FUNCTION public.is_super_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
