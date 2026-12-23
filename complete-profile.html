@@ -229,46 +229,21 @@
                     return;
                 }
 
-                // Check if student already exists
-                const { data: existingStudent } = await supabaseClient
-                    .from('students')
-                    .select('id')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
+                const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+                if (sessionError) throw sessionError;
+                const accessToken = sessionData?.session?.access_token;
+                if (!accessToken) throw new Error('Your session has expired. Please sign in again.');
 
-                let result;
-
-                if (existingStudent) {
-                    // Update existing record - set is_tutorial_student to true
-                    result = await supabaseClient
-                        .from('students')
-                        .update({
-                            phone: phone,
-                            department: department,
-                            program: program,
-                            level: level,
-                            is_tutorial_student: true,
-                            payment_status: 'pending'
-                        })
-                        .eq('user_id', user.id);
-                } else {
-                    // Insert new record
-                    result = await supabaseClient
-                        .from('students')
-                        .insert({
-                            user_id: user.id,
-                            full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student',
-                            email: user.email,
-                            phone: phone,
-                            department: department,
-                            program: program,
-                            level: level,
-                            payment_status: 'pending',
-                            is_tutorial_student: true
-                        });
-                }
-
-                if (result.error) throw result.error;
+                const response = await fetch('/api/complete-student-profile', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + accessToken
+                    },
+                    body: JSON.stringify({ phone, department, program, level })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Profile could not be saved.');
 
                 // Redirect to payment
                 window.location.href = 'payment.html';
