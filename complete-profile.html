@@ -108,7 +108,7 @@
         async function checkUserType(user) {
             const { data: student } = await supabaseClient
                 .from('students')
-                .select('is_tutorial_student, phone, department, program, level')
+.select('is_tutorial_student, payment_status, phone, department, program, level')
                 .eq('user_id', user.id)
                 .maybeSingle();
 
