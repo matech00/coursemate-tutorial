@@ -3,6 +3,7 @@ import AuthPages from "./AuthPages.jsx";
 import StudentDashboard from "./StudentDashboard.jsx";
 import StudentProfile from "./StudentProfile.jsx";
 import StudentAttendance from "./StudentAttendance.jsx";
+import StudentSettings from "./StudentSettings.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -679,6 +680,7 @@ export default function App() {
   if (path.endsWith("/student/dashboard.html")) return <StudentDashboard />;
   if (path.endsWith("/student/profile.html")) return <StudentProfile />;
   if (path.endsWith("/student/attendance.html")) return <StudentAttendance />;
+  if (path.endsWith("/student/settings.html")) return <StudentSettings />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
