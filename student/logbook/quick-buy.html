@@ -185,8 +185,47 @@
             }
         }
 
-        document.getElementById('quickBuyForm').addEventListener('submit', function(e) {
+        document.getElementById('quickBuyForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            var payBtn = document.getElementById('payBtn');
+
+            // Retry verification of a completed Paystack payment before creating another order.
+            var pendingPayment = sessionStorage.getItem('pendingInstantPayment');
+            if (pendingPayment) {
+                try {
+                    var pending = JSON.parse(pendingPayment);
+                    payBtn.disabled = true;
+                    payBtn.innerHTML = '<div class="loader"></div> Confirming payment...';
+                    var retryResponse = await fetch(window.location.origin + '/api/send-email', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ type: 'instant_sale', instant_id: pending.order.order_number, reference: pending.reference })
+                    });
+                    var retryResult = await retryResponse.json();
+                    if (!retryResponse.ok) throw new Error(retryResult.error || 'Payment confirmation is pending.');
+                    sessionStorage.removeItem('pendingInstantPayment');
+                    sessionStorage.setItem('lastInstantOrder', JSON.stringify({
+                        instantId: pending.order.order_number,
+                        buyerName: pending.order.student_name,
+                        email: pending.order.email,
+                        logbookCode: pending.order.logbook_code,
+                        logbookName: pending.order.logbook_name,
+                        amount: pending.order.amount,
+                        sellerName: pending.sellerName,
+                        sellerCode: pending.sellerCode,
+                        orderDate: new Date(pending.order.order_date).toLocaleDateString(),
+                        orderTime: new Date(pending.order.order_date).toLocaleTimeString()
+                    }));
+                    window.location.href = 'receipt.html';
+                    return;
+                } catch (retryError) {
+                    console.error('Instant payment retry failed:', retryError);
+                    showToast('Confirmation is still pending. Do not pay again. Use Retry Confirmation.', 'error');
+                    payBtn.disabled = false;
+                    payBtn.innerHTML = '<i class="fas fa-lock"></i> Retry Confirmation';
+                    return;
+                }
+            }
 
             var book = selectedBook || loadSelectedLogbook();
             if (!book) return;
@@ -263,7 +302,13 @@
                             window.location.href = 'receipt.html';
                         }).catch(function(err) {
                             console.error('Payment verification error:', err);
-                            showToast('Payment was received, but confirmation is still pending. Keep reference: ' + response.reference, 'error');
+                            sessionStorage.setItem('pendingInstantPayment', JSON.stringify({
+                                order: order,
+                                reference: response.reference,
+                                sellerName: seller.name,
+                                sellerCode: seller.seller_code
+                            }));
+                            showToast('Payment was received, but confirmation is still pending. Do not pay again; use Retry Confirmation.', 'error');
                             payBtn.disabled = false;
                             payBtn.innerHTML = '<i class="fas fa-lock"></i> Retry Confirmation';
                         });
