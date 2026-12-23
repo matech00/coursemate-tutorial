@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import AuthPages from "./AuthPages.jsx";
 import StudentDashboard from "./StudentDashboard.jsx";
+import StudentProfile from "./StudentProfile.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -675,6 +676,7 @@ export default function App() {
   const path = window.location.pathname.toLowerCase();
   if (["/login.html", "/register.html", "/forgot-password.html", "/reset-password.html", "/complete-profile.html", "/google-success.html"].some(route => path.endsWith(route))) return <AuthPages />;
   if (path.endsWith("/student/dashboard.html")) return <StudentDashboard />;
+  if (path.endsWith("/student/profile.html")) return <StudentProfile />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
