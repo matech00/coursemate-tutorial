@@ -123,6 +123,7 @@ export default function StudentSettings() {
     const loadTheme=()=>{const dark=localStorage.getItem("theme")==="dark";document.body.classList.toggle("dark",dark);const icon=document.querySelector(".theme-toggle i");if(icon)icon.className=dark?"fas fa-sun":"fas fa-moon";};
     const toggleTheme=()=>{const dark=document.body.classList.toggle("dark");localStorage.setItem("theme",dark?"dark":"light");const icon=document.querySelector(".theme-toggle i");if(icon)icon.className=dark?"fas fa-sun":"fas fa-moon";};
     const handleLogout=async()=>{try{await supabase.auth.signOut();}finally{window.location.href="/login.html";}};
+    window.toggleSidebar=toggleSidebar;window.closeSidebar=closeSidebar;window.toggleTheme=toggleTheme;window.handleLogout=handleLogout;
     on("sidebarOverlay","click",closeSidebar);
     document.querySelector(".menu-toggle")?.addEventListener("click",toggleSidebar);
     document.querySelector(".theme-toggle")?.addEventListener("click",toggleTheme);
@@ -130,7 +131,7 @@ export default function StudentSettings() {
     document.querySelector(".logout-btn")?.addEventListener("click",handleLogout);
     const resize=()=>{if(window.innerWidth>768)closeSidebar();};window.addEventListener("resize",resize);
     loadTheme();load();
-    return()=>{listeners.forEach(([node,event,fn])=>node?.removeEventListener(event,fn));window.removeEventListener("resize",resize);};
+    return()=>{listeners.forEach(([node,event,fn])=>node?.removeEventListener(event,fn));window.removeEventListener("resize",resize);delete window.toggleSidebar;delete window.closeSidebar;delete window.toggleTheme;delete window.handleLogout;};
   },[]);
   return <><style>{pageStyles}</style><div dangerouslySetInnerHTML={{__html:pageMarkup}} /></>;
 }
