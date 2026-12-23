@@ -36,20 +36,29 @@ module.exports = async function handler(req, res) {
         return send(res, 400, { error: 'Please provide a valid phone number, department, program and level.' });
     }
 
-    const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    const SUPABASE_URL = 'https://mbniynyvcxzspjmzgovp.supabase.co';
+    const { SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+    if (!SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
         console.error('Student profile API is not configured.');
         return send(res, 500, { error: 'Profile service is temporarily unavailable.' });
     }
 
+    // Validate the user's JWT with the project's public client. Use the service-role
+    // client only for the protected database write after identity is confirmed.
+    const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { autoRefreshToken: false, persistSession: false }
+    });
     const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
         auth: { autoRefreshToken: false, persistSession: false }
     });
 
     try {
-        const { data: authData, error: authError } = await db.auth.getUser(tokenMatch[1]);
+        const { data: authData, error: authError } = await authClient.auth.getUser(tokenMatch[1]);
         const user = authData?.user;
-        if (authError || !user) return send(res, 401, { error: 'Your session is invalid or has expired.' });
+        if (authError || !user) {
+            console.error('Student profile authentication rejected:', authError?.code || authError?.message || 'No user returned');
+            return send(res, 401, { error: 'Your session is invalid or has expired. Please sign in again.' });
+        }
         if (!user.email) return send(res, 400, { error: 'Your account must have a verified email address.' });
 
         const { data: existing, error: lookupError } = await db
