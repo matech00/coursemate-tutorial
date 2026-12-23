@@ -103,7 +103,6 @@ WITH CHECK (
   AND paid_at IS NULL
   AND expires_at IS NULL
   AND qr_code IS NULL
-  AND COALESCE(is_tutorial_student, false) = false
   AND COALESCE(logbook_orders_count, 0) = 0
 );
 
