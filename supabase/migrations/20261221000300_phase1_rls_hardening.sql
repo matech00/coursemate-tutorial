@@ -321,8 +321,69 @@ REVOKE UPDATE ON public.notifications FROM authenticated;
 GRANT SELECT ON public.notifications TO authenticated;
 GRANT UPDATE (is_read) ON public.notifications TO authenticated;
 
--- Keep the attendance summary routine on a fixed search path.
-ALTER FUNCTION public.send_attendance_summary() SET search_path = '';
+-- Keep the attendance summary routine on a fixed search path and schema-qualify every object.
+CREATE OR REPLACE FUNCTION public.send_attendance_summary()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  total_students integer;
+  present_count integer;
+  absent_count integer;
+  today_date date := CURRENT_DATE;
+  admin_record record;
+  summary_message text;
+  summary_title text;
+BEGIN
+  SELECT count(*) INTO total_students
+  FROM public.students
+  WHERE payment_status IN ('paid', 'monthly_active');
+
+  SELECT count(*) INTO present_count
+  FROM public.attendance
+  WHERE session_date = today_date AND status = 'present';
+
+  SELECT count(*) INTO absent_count
+  FROM public.attendance
+  WHERE session_date = today_date AND status = 'absent';
+
+  summary_title := 'Daily Attendance Summary';
+  summary_message := 'Today: ' || total_students || ' Students. Present: ' ||
+                     present_count || ' | Absent: ' || absent_count;
+
+  FOR admin_record IN
+    SELECT user_id, email
+    FROM public.admins
+    WHERE user_id IS NOT NULL
+  LOOP
+    INSERT INTO public.notifications (user_id, title, message, created_at, type, link)
+    VALUES (
+      admin_record.user_id,
+      summary_title,
+      summary_message,
+      now(),
+      'info',
+      '/admin/attendance.html'
+    );
+
+    IF admin_record.email IS NOT NULL THEN
+      PERFORM net.http_post(
+        url := 'https://mbniynyvcxzspjmzgovp.supabase.co/functions/v1/send-admin-summary',
+        headers := jsonb_build_object('Content-Type', 'application/json'),
+        body := jsonb_build_object(
+          'to', admin_record.email,
+          'subject', summary_title,
+          'message', summary_message
+        )
+      );
+    END IF;
+  END LOOP;
+END;
+$;
+REVOKE ALL ON FUNCTION public.send_attendance_summary() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.send_attendance_summary() TO service_role;
 
 -- The existing auth trigger must not trust user-editable raw_user_meta_data to create admins.
 CREATE OR REPLACE FUNCTION public.handle_new_admin_user()
