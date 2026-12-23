@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/*.js": {
-      "includeFiles": "node_modules/nodemailer/lib/shared/**"
+      "includeFiles": "node_modules/nodemailer/lib/shared/objects.js"
     }
   }
 }
