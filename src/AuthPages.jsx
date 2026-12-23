@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@supabase/supabase-js";
+
+const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiMTc4NTAxNjkxOSwiZXhwIjoyMTAwNTkyOTE5fQ.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+function PageShell({ children }) {
+  return <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white flex items-center justify-center px-4 pt-20 pb-10">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 h-16 flex items-center px-4 md:px-8 shadow-sm">
+      <div className="max-w-7xl w-full mx-auto flex justify-between items-center">
+        <a href="/" className="text-2xl font-bold text-primary-500">Course<span className="font-light text-gray-600">Mate</span></a>
+        <div className="flex items-center gap-4">
+          <a href="/login.html" className="text-sm text-gray-600 hover:text-primary-500 transition font-medium">Login</a>
+          <a href="/register.html" className="text-sm text-gray-600 hover:text-primary-500 transition font-medium">Register</a>
+          <a href="/" className="text-sm text-gray-600 hover:text-primary-500 transition font-medium"><i className="fas fa-home" /> Home</a>
+        </div>
+      </div>
+    </nav>
+    {children}
+  </div>;
+}
+
+function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [googleFallback, setGoogleFallback] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (authError) throw authError;
+      const user = data.user;
+      localStorage.setItem("studentEmail", email.trim());
+      localStorage.setItem("studentName", user.user_metadata?.full_name || "");
+
+      const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+      if (adminError) throw adminError;
+      if (admin) {
+        localStorage.removeItem("isTutorialStudent"); localStorage.removeItem("isSeller");
+        localStorage.setItem("adminEmail", email.trim()); localStorage.setItem("adminRole", admin.role || "admin");
+        window.location.href = "/admin/dashboard.html"; return;
+      }
+
+      const { data: seller, error: sellerError } = await supabase.from("sellers").select("id, seller_code, name").eq("user_id", user.id).maybeSingle();
+      if (sellerError) throw sellerError;
+      if (seller) {
+        localStorage.removeItem("isTutorialStudent"); localStorage.removeItem("adminEmail");
+        localStorage.setItem("isSeller", "true"); localStorage.setItem("sellerCode", seller.seller_code);
+        localStorage.setItem("sellerName", seller.name); localStorage.setItem("sellerEmail", email.trim());
+        window.location.href = "/admin/seller-dashboard.html"; return;
+      }
+
+      const { data: student, error: studentError } = await supabase.from("students").select("user_id, is_tutorial_student, payment_status").eq("user_id", user.id).maybeSingle();
+      if (studentError) throw studentError;
+      if (student?.is_tutorial_student === true) localStorage.setItem("isTutorialStudent", "true");
+      else localStorage.removeItem("isTutorialStudent");
+
+      const redirect = new URLSearchParams(window.location.search).get("redirect");
+      if (redirect === "logbook/shop") { window.location.href = "/student/logbook/shop.html"; return; }
+      if (redirect === "dashboard") { window.location.href = "/student/dashboard.html"; return; }
+      if (redirect === "enroll-tutorial") {
+        if (student?.is_tutorial_student === true) {
+          window.location.href = ["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html";
+        } else window.location.href = "/complete-profile.html?source=tutorial";
+        return;
+      }
+      if (student?.is_tutorial_student === true) {
+        window.location.href = ["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html";
+      } else if (student) window.location.href = "/student/logbook/shop.html";
+      else window.location.href = "/complete-profile.html";
+    } catch (err) {
+      setError("Login failed: " + (err.message || "Please try again."));
+    } finally { setBusy(false); }
+  }
+
+  async function googleSignIn() {
+    setError(""); setGoogleFallback(false);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/google-success.html" } });
+      if (oauthError) throw oauthError;
+    } catch (err) { setError("Google Sign-In failed. Use the fallback link below."); setGoogleFallback(true); }
+  }
+
+  return <PageShell><main className="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 sm:p-8 border border-gray-100">
+    <div className="text-center mb-8"><h2 className="text-2xl font-bold text-gray-900">Welcome Back</h2><p className="text-gray-600 mt-1 text-sm">Login to your CourseMate account</p></div>
+    <form onSubmit={handleSubmit}>
+      <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="loginEmail">Email Address</label><input id="loginEmail" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow" required /></div>
+      <div className="mb-2 password-wrapper"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="loginPassword">Password</label><input id="loginPassword" type={showPassword?"text":"password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-shadow pr-12" required /><button type="button" onClick={()=>setShowPassword(v=>!v)} className={"password-toggle "+(showPassword?"active":"")} aria-label={showPassword?"Hide password":"Show password"}><i className={"fas "+(showPassword?"fa-eye-slash":"fa-eye")} /></button></div>
+      <div className="text-right mb-6"><a href="/forgot-password.html" className="text-sm text-primary-500 hover:underline font-medium">Forgot password?</a></div>
+      {error && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
+      <button type="submit" disabled={busy} className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-60 font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2"><i className="fas fa-sign-in-alt" />{busy?"Signing in...":"Login"}</button>
+    </form>
+    <div className="relative flex items-center my-6"><div className="flex-grow border-t border-gray-300" /><span className="px-4 text-sm text-gray-500 bg-white">Or continue with</span><div className="flex-grow border-t border-gray-300" /></div>
+    <button onClick={googleSignIn} className="w-full py-3 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 font-medium flex items-center justify-center gap-3 transition"><i className="fab fa-google text-red-500 text-lg" />Continue with Google</button>
+    {googleFallback && <div className="mt-5 text-center"><p className="text-sm text-red-500 mb-2">Button failed. Use the direct link below:</p><a className="text-primary-500 underline text-sm" href="https://mbniynyvcxzspjmzgovp.supabase.co/auth/v1/authorize?provider=google&redirect_to=https://coursemate-tutorial.vercel.app/google-success.html">Force Google Login</a></div>}
+    <div className="text-center mt-6 text-sm text-gray-600">Don't have an account? <a href="/register.html" className="text-primary-500 font-semibold hover:underline">Register</a></div>
+  </main></PageShell>;
+}
+
+function RegisterPage() {
+  const source = new URLSearchParams(window.location.search).get("source") || "tutorial";
+  const isTutorial = source !== "logbook";
+  const [fullName,setFullName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [phone,setPhone]=useState("");
+  const [department,setDepartment]=useState(""); const [program,setProgram]=useState(""); const [level,setLevel]=useState("");
+  const [departments,setDepartments]=useState([]); const [programs,setPrograms]=useState([]);
+  const [showPassword,setShowPassword]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [success,setSuccess]=useState(false);
+
+  useEffect(()=>{ let active=true; async function load(){
+    try {
+      const {data,error:loadError}=await supabase.from("departments").select("id, name").order("name");
+      if(loadError) throw loadError; if(active) setDepartments(data||[]);
+    } catch(err){ if(active) setError("Could not load departments. Please refresh. "+err.message); }
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!active||!user) return;
+    const {data:student}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
+    if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
+    else if(isTutorial) window.location.href="/complete-profile.html?source=tutorial";
+    else { localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
+  } return ()=>{active=false;}; },[isTutorial]);
+
+  useEffect(()=>{ let active=true; setPrograms([]); setProgram(""); if(!department)return;
+    supabase.from("programs").select("id, name").eq("department_id",department).order("name").then(({data,error:loadError})=>{if(active){if(loadError)setError(loadError.message);else setPrograms(data||[]);}});
+    return ()=>{active=false;};
+  },[department]);
+
+  async function submit(event){
+    event.preventDefault(); setError("");
+    if(isTutorial&&(!department||!program||!level)){setError("Please fill in all fields.");return;}
+    setBusy(true);
+    try{
+      const {data,error:authError}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),phone:phone.trim(),role:"student"}}});
+      if(authError)throw authError;
+      if(!data.user)throw new Error("User creation failed.");
+      const {error:insertError}=await supabase.from("students").insert({user_id:data.user.id,full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),department:isTutorial?(departments.find(x=>x.id===department)?.name||""):"",program:isTutorial?(programs.find(x=>x.id===program)?.name||""):"",level:isTutorial?level:""});
+      if(insertError)throw new Error("Account created but profile could not be saved: "+insertError.message);
+      if(isTutorial)localStorage.setItem("isTutorialStudent","true");else localStorage.removeItem("isTutorialStudent");
+      localStorage.setItem("studentEmail",email.trim());localStorage.setItem("studentName",fullName.trim());setSuccess(true);
+    }catch(err){setError("Registration failed: "+err.message);}finally{setBusy(false);}
+  }
+
+  async function googleSignIn(){
+    const {error:oauthError}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin+"/google-success.html"}});
+    if(oauthError)setError("Google Sign-In failed: "+oauthError.message);
+  }
+
+  return <PageShell><main className="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 sm:p-8 border border-gray-100">
+    {success?<div className="text-center py-8"><div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 text-green-600 text-3xl"><i className="fas fa-check-circle" /></div><h2 className="text-2xl font-bold text-gray-900">Account Created!</h2><p className="text-gray-600 mt-2 mb-6">Your account has been created successfully. Continue to the next step.</p><button onClick={()=>window.location.href=isTutorial?"/payment.html":"/student/logbook/shop.html"} className="px-8 py-3 bg-primary-500 text-white rounded-xl font-semibold hover:bg-primary-600">Proceed</button></div>:<>
+      <div className="text-center mb-8"><div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4 text-primary-500 text-2xl"><i className="fas fa-user-plus" /></div><h2 className="text-2xl font-bold text-gray-900">{isTutorial?"Create Your Student Account":"Create Your Account"}</h2><p className="text-gray-600 mt-1 text-sm">{isTutorial?"Join CourseMate and start learning":"Create an account to continue with your logbook purchase."}</p></div>
+      <form onSubmit={submit}>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label><input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="John Doe" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
+        <div className="mb-4 password-wrapper"><label className="block text-sm font-medium text-gray-700 mb-1">Password</label><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500 pr-12" required /><button type="button" onClick={()=>setShowPassword(v=>!v)} className={"password-toggle "+(showPassword?"active":"")} aria-label="Toggle password"><i className={"fas "+(showPassword?"fa-eye-slash":"fa-eye")} /></button></div>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="080 123 4567" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
+        {isTutorial&&<><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Department</label><select value={department} onChange={e=>setDepartment(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Program</label><select value={program} onChange={e=>setProgram(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Program</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Level</label><select value={level} onChange={e=>setLevel(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Level</option>{["100L","200L","300L","400L","500L"].map(x=><option key={x} value={x}>{x.replace("L"," Level")}</option>)}</select></div></>}
+        {error&&<p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
+        <button disabled={busy} type="submit" className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-60 font-semibold flex items-center justify-center gap-2"><i className="fas fa-user-plus" />{busy?"Creating account...":"Register"}</button>
+      </form>
+      <div className="relative flex items-center my-6"><div className="flex-grow border-t border-gray-300"/><span className="px-4 text-sm text-gray-500 bg-white">Or sign up with</span><div className="flex-grow border-t border-gray-300"/></div>
+      <button onClick={googleSignIn} className="w-full py-3 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 font-medium flex items-center justify-center gap-3"><i className="fab fa-google text-red-500 text-lg"/>Continue with Google</button>
+      <div className="text-center mt-6 text-sm text-gray-600">Already have an account? <a href="/login.html" className="text-primary-500 font-semibold hover:underline">Login</a></div>
+    </>}</main></PageShell>;
+}
+
+export default function AuthPages() {
+  const path = window.location.pathname.toLowerCase();
+  return path.endsWith("/register.html") ? <RegisterPage /> : <LoginPage />;
+}
