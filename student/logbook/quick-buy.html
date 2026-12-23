@@ -149,7 +149,7 @@
 
         async function loadSellers() {
             try {
-                var r = await supabaseClient.from('sellers').select('*').order('name');
+                var r = await supabaseClient.from('sellers').select('seller_code,name').order('name');
                 if (r.error) throw r.error;
                 sellersList = r.data || [];
                 var select = document.getElementById('seller');
@@ -212,88 +212,75 @@
 
             var instantId = generateInstantId();
 
-            // Save order to database first (with status: pending)
-            supabaseClient
-                .from('logbook_orders')
-                .insert([{
-                    order_number: instantId,
+            // Create the order server-side so the client cannot alter the catalogue price.
+            fetch(window.location.origin + '/api/create-logbook-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    order_type: 'instant',
                     student_name: fullName,
                     email: email,
-                    matric_number: '',
-                    phone: '',
-                    department: '',
-                    programme: '',
-                    level: '',
-                    student_group: '',
-                    study_centre: '',
                     logbook_code: book.code,
-                    logbook_name: book.name,
-                    amount: book.price,
-                    order_date: new Date().toISOString(),
-                    status: 'pending',
-                    referrer_code: sellerCode,
-                    order_type: 'instant'
-                }])
-                .select()
-                .single()
-                .then(function(result) {
-                    if (result.error) throw result.error;
-
-                    var reference = 'INST-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-
-                    var handler = PaystackPop.setup({
-                        key: PAYSTACK_KEY,
-                        email: email,
-                        amount: book.price * 100,
-                        currency: 'NGN',
-                        ref: reference,
-                        metadata: {
-                            custom_fields: [
-                                { display_name: "Instant ID", variable_name: "instant_id", value: instantId },
-                                { display_name: "Seller", variable_name: "seller_code", value: sellerCode }
-                            ]
-                        },
-                        callback: function(response) {
-                            // Verify the Paystack transaction and update the order on the server.
-                            fetch(window.location.origin + '/api/send-email', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ type: 'instant_sale', instant_id: instantId, reference: response.reference })
-                            }).then(async function(emailResponse) {
-                                var result = await emailResponse.json();
-                                if (!emailResponse.ok) throw new Error(result.error || 'Payment verification failed.');
-                                sessionStorage.setItem('lastInstantOrder', JSON.stringify({
-                                    instantId: instantId, buyerName: fullName, email: email,
-                                    logbookCode: book.code, logbookName: book.name, amount: book.price,
-                                    sellerName: seller.name, sellerCode: seller.seller_code, sellerEmail: seller.email,
-                                    orderDate: new Date().toLocaleDateString(), orderTime: new Date().toLocaleTimeString()
-                                }));
-
-                                    // Redirect to receipt page
-                                    window.location.href = 'receipt.html';
-                                })
-                                .catch(function(err) {
-                                    console.error('Payment verification error:', err);
-                                    showToast('Payment was received, but confirmation is still pending. Please contact CourseMate with this reference: ' + response.reference, 'error');
-                                    payBtn.disabled = false;
-                                    payBtn.innerHTML = '<i class="fas fa-lock"></i> Retry Confirmation';
-                                });
-                        },
-                        onClose: function() {
-                            showToast('Payment cancelled.', 'warning');
-                            payBtn.disabled = false;
-                            payBtn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
-                        }
-                    });
-
-                    handler.openIframe();
+                    seller_code: sellerCode
                 })
-                .catch(function(error) {
-                    console.error('Order error:', error);
-                    showToast('Failed to place order: ' + (error.message || 'Unknown'), 'error');
-                    payBtn.disabled = false;
-                    payBtn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
+            }).then(async function(orderResponse) {
+                var payload = await orderResponse.json();
+                if (!orderResponse.ok || !payload.order) throw new Error(payload.error || 'Could not create order.');
+                var order = payload.order;
+                var reference = 'INST-' + Date.now() + '-' + Math.floor(Math.random() * 1000000);
+                var handler = PaystackPop.setup({
+                    key: PAYSTACK_KEY,
+                    email: order.email,
+                    amount: Number(order.amount) * 100,
+                    currency: 'NGN',
+                    ref: reference,
+                    metadata: {
+                        custom_fields: [
+                            { display_name: "Instant ID", variable_name: "instant_id", value: order.order_number },
+                            { display_name: "Seller", variable_name: "seller_code", value: order.referrer_code }
+                        ]
+                    },
+                    callback: function(response) {
+                        fetch(window.location.origin + '/api/send-email', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ type: 'instant_sale', instant_id: order.order_number, reference: response.reference })
+                        }).then(async function(emailResponse) {
+                            var result = await emailResponse.json();
+                            if (!emailResponse.ok) throw new Error(result.error || 'Payment verification failed.');
+                            sessionStorage.setItem('lastInstantOrder', JSON.stringify({
+                                instantId: order.order_number,
+                                buyerName: order.student_name,
+                                email: order.email,
+                                logbookCode: order.logbook_code,
+                                logbookName: order.logbook_name,
+                                amount: order.amount,
+                                sellerName: seller.name,
+                                sellerCode: seller.seller_code,
+                                orderDate: new Date(order.order_date).toLocaleDateString(),
+                                orderTime: new Date(order.order_date).toLocaleTimeString()
+                            }));
+                            window.location.href = 'receipt.html';
+                        }).catch(function(err) {
+                            console.error('Payment verification error:', err);
+                            showToast('Payment was received, but confirmation is still pending. Keep reference: ' + response.reference, 'error');
+                            payBtn.disabled = false;
+                            payBtn.innerHTML = '<i class="fas fa-lock"></i> Retry Confirmation';
+                        });
+                    },
+                    onClose: function() {
+                        showToast('Payment cancelled.', 'warning');
+                        payBtn.disabled = false;
+                        payBtn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
+                    }
                 });
+                handler.openIframe();
+            }).catch(function(error) {
+                console.error('Order creation error:', error);
+                showToast('Failed to create order: ' + (error.message || 'Unknown'), 'error');
+                payBtn.disabled = false;
+                payBtn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
+            });
         });
 
         document.addEventListener('DOMContentLoaded', function() {
