@@ -342,9 +342,18 @@
 
         async function markAsRead(id) {
             try {
-                await supabaseClient.from('notifications').update({ is_read: true }).eq('id', id);
+                const user = await window.auth.getCurrentUser();
+                if (!user) throw new Error('Please sign in again.');
+                const { error } = await supabaseClient
+                    .from('notifications')
+                    .update({ is_read: true })
+                    .eq('id', id)
+                    .eq('user_id', user.id);
+                if (error) throw error;
                 await loadNotifications();
-            } catch (e) {}
+            } catch (e) {
+                console.error('Could not mark notification as read:', e);
+            }
         }
 
         async function loadNotifications() {
@@ -404,9 +413,9 @@
                         if (studentIdDisplay) studentIdDisplay.textContent = student.student_id;
                         if (studentIdCard) studentIdCard.textContent = student.student_id;
                     } else {
-                        if (studentIdDisplay) studentIdDisplay.textContent = 'Generating ID...';
-                        if (studentIdCard) studentIdCard.textContent = 'Generating...';
-                        await generateStudentId(user.id);
+                        if (studentIdDisplay) studentIdDisplay.textContent = 'ID pending — contact support if this continues.';
+                        if (studentIdCard) studentIdCard.textContent = 'ID pending';
+                        console.error('Paid student has no student ID; server-side payment activation should have generated it.');
                     }
                     const statusMap = {
                         'paid': { label: 'Fully Paid', cls: 'badge-paid' },
@@ -423,15 +432,6 @@
             }
         }
 
-        async function generateStudentId(userId) {
-            try {
-                const studentIdNumber = `STU${String(Date.now()).slice(-6)}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
-                const { error } = await supabaseClient.from('students').update({ student_id: studentIdNumber }).eq('user_id', userId);
-                if (error) throw error;
-                document.getElementById('studentIdDisplay').textContent = studentIdNumber;
-                document.getElementById('studentIdCard').textContent = studentIdNumber;
-            } catch (error) { console.error('Error generating student ID:', error); }
-        }
 
         async function loadStudentProgress() {
             try {
