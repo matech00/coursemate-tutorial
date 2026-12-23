@@ -672,7 +672,7 @@ function useOriginalHomepageBehaviour() {
 
 export default function App() {
   const path = window.location.pathname.toLowerCase();
-  if (path.endsWith("/login.html") || path.endsWith("/register.html")) return <AuthPages />;
+  if (["/login.html", "/register.html", "/forgot-password.html", "/reset-password.html"].some(route => path.endsWith(route))) return <AuthPages />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
