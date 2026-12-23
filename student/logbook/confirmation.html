@@ -246,51 +246,57 @@
             document.getElementById('statusTracker').innerHTML = html;
         }
 
-        function loadCurrentOrder() {
+        async function loadCurrentOrder() {
             var orderData = sessionStorage.getItem('lastOrder');
             if (!orderData) {
                 document.getElementById('orderNumber').textContent = 'No order found';
                 renderStatusTracker('accepted');
                 return;
             }
-            var order = JSON.parse(orderData);
+            var order;
+            try { order = JSON.parse(orderData); } catch (error) {
+                document.getElementById('orderNumber').textContent = 'Invalid order data';
+                return;
+            }
 
             document.getElementById('orderNumber').textContent = order.orderNumber || '---';
             document.getElementById('studentName').textContent = order.studentName || '---';
-            document.getElementById('amountPaid').textContent = order.amount ? '₦' + order.amount.toLocaleString() : '---';
+            document.getElementById('amountPaid').textContent = order.amount ? '₦' + Number(order.amount).toLocaleString() : '---';
             document.getElementById('orderDate').textContent = order.orderDate || new Date().toLocaleDateString();
-
-            // Render items list (split by pipe from order.logbookName)
             renderItems(order);
 
-            // Send "Order Received" email ONCE
-            var emailSentKey = 'emailSent_' + order.orderNumber;
-            if (order.email && !sessionStorage.getItem(emailSentKey)) {
-                sessionStorage.setItem(emailSentKey, '1');
-                fetch(API_URL, {
+            try {
+                var response = await fetch(window.location.origin + '/api/lookup-logbook-order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        type: 'order_received',
-                        order_number: order.orderNumber
-                    })
-                }).catch(function(err) { console.error('Email error:', err); });
-            }
+                    body: JSON.stringify({ order_number: order.orderNumber, email: order.email })
+                });
+                var payload = await response.json();
+                if (!response.ok || !payload.order) throw new Error(payload.error || 'Order could not be verified.');
+                var dbOrder = payload.order;
+                if (dbOrder.status !== 'accepted' && dbOrder.status !== 'processing' && dbOrder.status !== 'ready' && dbOrder.status !== 'picked_up') {
+                    throw new Error('Payment is not confirmed yet.');
+                }
+                var status = dbOrder.status;
+                var badge = STATUS_BADGE[status] || 'badge-accepted';
+                document.getElementById('orderStatusBadge').innerHTML = '<span class="badge ' + badge + '">' + (STATUS_LABELS[status] || status) + '</span>';
+                renderStatusTracker(status);
+                renderItemsFromDb(dbOrder);
 
-            supabaseClient.from('logbook_orders').select('*').eq('order_number', order.orderNumber).single()
-                .then(function(result) {
-                    if (result.data) {
-                        var status = result.data.status || 'accepted';
-                        var badge = STATUS_BADGE[status] || 'badge-accepted';
-                        document.getElementById('orderStatusBadge').innerHTML = '<span class="badge ' + badge + '">' + (STATUS_LABELS[status] || status) + '</span>';
-                        renderStatusTracker(status);
-                        // Re-render items with fresh DB data (in case format changed)
-                        renderItemsFromDb(result.data);
-                    } else {
-                        renderStatusTracker('accepted');
-                    }
-                })
-                .catch(function() { renderStatusTracker('accepted'); });
+                var emailSentKey = 'emailSent_' + order.orderNumber;
+                if (dbOrder.email && !sessionStorage.getItem(emailSentKey)) {
+                    sessionStorage.setItem(emailSentKey, '1');
+                    fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ type: 'order_received', order_number: order.orderNumber })
+                    }).catch(function(err) { console.error('Email error:', err); });
+                }
+            } catch (error) {
+                console.error('Order lookup error:', error);
+                document.getElementById('orderStatusBadge').textContent = 'Confirmation pending';
+                renderStatusTracker('accepted');
+            }
         }
 
         function renderItems(order) {
