@@ -54,30 +54,10 @@
                     .eq('user_id', user.id)
                     .maybeSingle();
 
-                // If no student record, create one
+                // New Google accounts must complete their tutorial profile.
+                // The authenticated server endpoint creates/updates the student row safely.
                 if (!student) {
-                    const { error: insertError } = await window.supabaseClient
-                        .from('students')
-                        .insert({
-                            user_id: user.id,
-                            full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student',
-                            email: user.email,
-                            phone: '',
-                            department: '',
-                            program: '',
-                            level: '',
-                            payment_status: null,
-                            is_tutorial_student: false
-                        });
-
-                    if (insertError) {
-                        console.error('Failed to create student record:', insertError);
-                        window.location.href = 'login.html';
-                        return;
-                    }
-
-                    // Logbook buyer → shop
-                    window.location.href = 'student/logbook/shop.html';
+                    window.location.href = 'complete-profile.html?source=tutorial';
                     return;
                 }
 
@@ -90,6 +70,18 @@
                 // If tutorial student → check payment
                 if (student.payment_status === 'pending' || student.payment_status === 'expired') {
                     window.location.href = 'payment.html';
+                    return;
+                }
+
+                // Google account with an incomplete profile → profile completion.
+                const { data: profile } = await window.supabaseClient
+                    .from('students')
+                    .select('phone, department, program, level')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+
+                if (!profile || !profile.phone || !profile.department || !profile.program || !profile.level) {
+                    window.location.href = 'complete-profile.html?source=tutorial';
                     return;
                 }
 
