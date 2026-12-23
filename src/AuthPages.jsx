@@ -166,7 +166,91 @@ function RegisterPage() {
     </>}</main></PageShell>;
 }
 
+
+function MessageModal({ message, onClose }) {
+  if (!message) return null;
+  return <div className="modal-overlay active" onClick={onClose}>
+    <div className="modal-box" onClick={event=>event.stopPropagation()}>
+      <div className={"modal-icon "+(message.type||"success")}><i className={"fas "+(message.type==="error"?"fa-exclamation-circle":"fa-check-circle")} /></div>
+      <div className="modal-title">{message.title}</div>
+      <p className="modal-message">{message.text}</p>
+      <button className="modal-btn" onClick={onClose}>OK</button>
+    </div>
+  </div>;
+}
+
+function ForgotPasswordPage() {
+  const [email,setEmail]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState(null);
+  async function submit(event) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:"https://coursemate-tutorial.vercel.app/reset-password.html"});
+      if(error) throw error;
+      setMessage({title:"Email Sent",text:"Password reset link sent! Check your inbox."});
+      window.setTimeout(()=>{window.location.href="/login.html";},3000);
+    } catch(error) { setMessage({type:"error",title:"Error",text:"Failed to send reset link: "+error.message}); }
+    finally { setBusy(false); }
+  }
+  return <div className="min-h-screen flex items-center justify-center p-4" style={{background:"#f9fafb"}}>
+    <main className="card">
+      <div className="text-center mb-6"><h2 className="text-2xl font-bold text-gray-900">Reset Password</h2><p className="text-gray-600 mt-1">We'll send you a link to reset your password.</p></div>
+      <form onSubmit={submit}>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="resetEmail">Email Address</label><input id="resetEmail" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" required /></div>
+        <button disabled={busy} type="submit" className="w-full py-3 btn-primary rounded-lg font-semibold disabled:opacity-60"><i className="fas fa-paper-plane mr-2" />{busy?"Sending...":"Send Reset Link"}</button>
+      </form>
+      <div className="text-center mt-6 text-sm text-gray-600">Remember your password? <a href="/login.html" className="text-primary-500 font-semibold hover:underline">Login</a></div>
+    </main>
+    <MessageModal message={message} onClose={()=>setMessage(null)} />
+  </div>;
+}
+
+function ResetPasswordPage() {
+  const [password,setPassword]=useState("");
+  const [confirm,setConfirm]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [validToken,setValidToken]=useState(false);
+  const [message,setMessage]=useState(null);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.hash.substring(1));
+    const accessToken=params.get("access_token");
+    const refreshToken=params.get("refresh_token");
+    if(!accessToken) { setMessage({type:"error",title:"Invalid Reset Link",text:"Invalid or missing reset token. Please request a new password reset."}); return; }
+    supabase.auth.setSession({access_token:accessToken,refresh_token:refreshToken||""}).then(({error})=>{
+      if(error) setMessage({type:"error",title:"Invalid Reset Link",text:error.message});
+      else setValidToken(true);
+    });
+  },[]);
+  async function submit(event) {
+    event.preventDefault();
+    if(password.length<6){setMessage({type:"error",title:"Invalid Password",text:"Password must be at least 6 characters."});return;}
+    if(password!==confirm){setMessage({type:"error",title:"Passwords Mismatch",text:"Passwords do not match."});return;}
+    setBusy(true);
+    try {
+      const {error}=await supabase.auth.updateUser({password});
+      if(error) throw error;
+      setMessage({title:"Password Updated",text:"You can now login with your new password."});
+      window.setTimeout(()=>{window.location.href="/login.html";},2000);
+    } catch(error) { setMessage({type:"error",title:"Error",text:"Failed to update password: "+error.message}); }
+    finally { setBusy(false); }
+  }
+  return <div className="min-h-screen flex items-center justify-center p-4" style={{background:"#f9fafb"}}>
+    <main className="card">
+      <div className="text-center mb-6"><i className="fas fa-lock text-4xl text-primary-500 mb-4" /><h2 className="text-2xl font-bold text-gray-900">Set New Password</h2><p className="text-gray-600 mt-1">Enter your new password below.</p></div>
+      {!validToken&&<div className="bg-red-50 text-red-600 p-3 rounded-lg mb-4 text-sm">Invalid or missing reset token. Please request a new password reset.</div>}
+      <form onSubmit={submit}>
+        <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="newPassword">New Password</label><input id="newPassword" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" required disabled={!validToken} /></div>
+        <div className="mb-6"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="confirmPassword">Confirm Password</label><input id="confirmPassword" type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" required disabled={!validToken} /></div>
+        <button disabled={!validToken||busy} type="submit" className="w-full py-3 btn-primary rounded-lg font-semibold disabled:opacity-60"><i className="fas fa-check mr-2" />{busy?"Updating...":"Update Password"}</button>
+      </form>
+      <div className="text-center mt-6 text-sm text-gray-600">Remember your password? <a href="/login.html" className="text-primary-500 font-semibold hover:underline">Login</a></div>
+    </main>
+    <MessageModal message={message} onClose={()=>setMessage(null)} />
+  </div>;
+}
+
 export default function AuthPages() {
   const path = window.location.pathname.toLowerCase();
-  return path.endsWith("/register.html") ? <RegisterPage /> : <LoginPage />;
+  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  return <LoginPage />;
 }
