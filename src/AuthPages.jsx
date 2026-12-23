@@ -366,5 +366,10 @@ function GoogleSuccessPage() {
 
 export default function AuthPages() {
   const path = window.location.pathname.toLowerCase();
-  if (path.endsWith("/register.html")) return <RegisterPage />;\n  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;\n  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;\n  if (path.endsWith("/complete-profile.html")) return <CompleteProfilePage />;\n  if (path.endsWith("/google-success.html")) return <GoogleSuccessPage />;\n  return <LoginPage />;
+  if (path.endsWith("/register.html")) return <RegisterPage />;
+  if (path.endsWith("/forgot-password.html")) return <ForgotPasswordPage />;
+  if (path.endsWith("/reset-password.html")) return <ResetPasswordPage />;
+  if (path.endsWith("/complete-profile.html")) return <CompleteProfilePage />;
+  if (path.endsWith("/google-success.html")) return <GoogleSuccessPage />;
+  return <LoginPage />;
 }
