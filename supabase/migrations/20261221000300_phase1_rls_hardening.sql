@@ -261,8 +261,11 @@ DECLARE
   v_absent integer;
   v_message text;
 BEGIN
-  IF NEW.status IS DISTINCT FROM 'absent'
-     OR (TG_OP = 'UPDATE' AND OLD.status = 'absent') THEN
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status = 'absent' OR NEW.status IS DISTINCT FROM 'absent' THEN
+      RETURN NEW;
+    END IF;
+  ELSIF NEW.status IS DISTINCT FROM 'absent' THEN
     RETURN NEW;
   END IF;
 
@@ -300,6 +303,27 @@ REVOKE ALL ON FUNCTION public.guard_student_billing_fields() FROM PUBLIC, anon, 
 -- The summary routine is not a browser RPC. Keep it unavailable to anon/authenticated.
 REVOKE ALL ON FUNCTION public.send_attendance_summary() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.send_attendance_summary() TO service_role;
+
+-- Restrict the legacy super-admin helper to authenticated callers and a safe boolean result.
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT public.is_course_super_admin();
+$;
+REVOKE ALL ON FUNCTION public.is_super_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
+
+-- A notification recipient may mark a notification read, but cannot rewrite its content or owner.
+REVOKE UPDATE ON public.notifications FROM authenticated;
+GRANT SELECT ON public.notifications TO authenticated;
+GRANT UPDATE (is_read) ON public.notifications TO authenticated;
+
+-- Keep the attendance summary routine on a fixed search path.
+ALTER FUNCTION public.send_attendance_summary() SET search_path = '';
 
 -- The existing auth trigger must not trust user-editable raw_user_meta_data to create admins.
 CREATE OR REPLACE FUNCTION public.handle_new_admin_user()
