@@ -150,10 +150,8 @@
             const source = getRegistrationSource();
             if (source === 'logbook') {
                 window.location.href = 'student/logbook/shop.html';
-            } else if (source === 'tutorial') {
-                window.location.href = 'complete-profile.html?source=tutorial';
             } else {
-                window.location.href = 'complete-profile.html?source=tutorial';
+                window.location.href = 'payment.html';
             }
         }
 
@@ -172,7 +170,7 @@
 
         function getRegistrationSource() {
             const urlParams = new URLSearchParams(window.location.search);
-            return urlParams.get('source');
+            return urlParams.get('source') || 'tutorial';
         }
 
         function setupRegistrationUI() {
