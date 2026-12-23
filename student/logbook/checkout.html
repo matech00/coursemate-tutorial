@@ -283,6 +283,8 @@
         // ============================================================
         document.getElementById('checkoutForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            var payBtn = document.getElementById('payBtn');
+            var statusDiv = document.getElementById('paymentStatus');
 
             // Retry a previously paid transaction before creating another order.
             var pendingPayment = sessionStorage.getItem('pendingLogbookPayment');
