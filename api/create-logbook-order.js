@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
             student_group: type === 'normal' ? clean(body.student_group, 80) : '',
             study_centre: type === 'normal' ? clean(body.study_centre, 120) : '',
             logbook_code: orderedBooks.map(book => book.code).join(', '),
-            logbook_name: orderedBooks.map(book => book.code + ' - ' + book.name).join(' | '),
+            logbook_name: type === 'instant' ? orderedBooks[0].name : orderedBooks.map(book => book.code + ' - ' + book.name).join(' | '),
             amount,
             order_date: now.toISOString(),
             delivery_date: type === 'normal' ? new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString() : null,
