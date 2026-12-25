@@ -7,6 +7,7 @@ import StudentSettings from "./StudentSettings.jsx";
 import StudentPayments from "./StudentPayments.jsx";
 import StudentQR from "./StudentQR.jsx";
 import StudentIDCard from "./StudentIDCard.jsx";
+import StudentLogbookShop from "./StudentLogbookShop.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -687,6 +688,7 @@ export default function App() {
   if (path.endsWith("/student/payments.html")) return <StudentPayments />;
   if (path.endsWith("/student/qr.html")) return <StudentQR />;
   if (path.endsWith("/student/id-card.html")) return <StudentIDCard />;
+  if (path.endsWith("/student/logbook/shop.html")) return <StudentLogbookShop />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
