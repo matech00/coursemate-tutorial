@@ -10,6 +10,7 @@ import StudentIDCard from "./StudentIDCard.jsx";
 import StudentLogbookShop from "./StudentLogbookShop.jsx";
 import StudentLogbookCart from "./StudentLogbookCart.jsx";
 import StudentLogbookCheckout from "./StudentLogbookCheckout.jsx";
+import StudentLogbookConfirmation from "./StudentLogbookConfirmation.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -693,6 +694,7 @@ export default function App() {
   if (path.endsWith("/student/logbook/shop.html")) return <StudentLogbookShop />;
   if (path.endsWith("/student/logbook/cart.html")) return <StudentLogbookCart />;
   if (path.endsWith("/student/logbook/checkout.html")) return <StudentLogbookCheckout />;
+  if (path.endsWith("/student/logbook/confirmation.html")) return <StudentLogbookConfirmation />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
