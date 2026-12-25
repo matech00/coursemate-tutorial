@@ -14,6 +14,7 @@ import StudentLogbookConfirmation from "./StudentLogbookConfirmation.jsx";
 import StudentLogbookMyOrders from "./StudentLogbookMyOrders.jsx";
 import StudentLogbookQuickBuy from "./StudentLogbookQuickBuy.jsx";
 import StudentLogbookReceipt from "./StudentLogbookReceipt.jsx";
+import AdminRedirect from "./AdminRedirect.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -701,6 +702,7 @@ export default function App() {
   if (path.endsWith("/student/logbook/my-orders.html")) return <StudentLogbookMyOrders />;
   if (path.endsWith("/student/logbook/quick-buy.html")) return <StudentLogbookQuickBuy />;
   if (path.endsWith("/student/logbook/receipt.html")) return <StudentLogbookReceipt />;
+  if (path.endsWith("/admin-redirect.html")) return <AdminRedirect />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
