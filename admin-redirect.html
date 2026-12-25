@@ -1,64 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Redirecting...</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="icon" href="assets/images/favicon.png" type="image/png" />
-    
-    <script src="js/auth.js"></script>
-    <script>
-        (async function() {
-            try {
-                const user = await window.auth.getCurrentUser();
-                if (!user) {
-                    window.location.href = 'login.html';
-                    return;
-                }
-
-                // Check if they are an Admin
-                const { data: admin } = await window.supabaseClient
-                    .from('admins')
-                    .select('role')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
-
-                if (admin) {
-                    if (admin.role === 'super_admin') {
-                        window.location.href = 'admin/super-settings.html';
-                    } else {
-                        window.location.href = 'admin/dashboard.html';
-                    }
-                    return;
-                }
-
-                // If not an admin, check if they are a Student
-                const { data: student } = await window.supabaseClient
-                    .from('students')
-                    .select('user_id')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
-
-                if (student) {
-                    window.location.href = 'student/dashboard.html';
-                } else {
-                    window.location.href = 'complete-profile.html';
-                }
-            } catch (err) {
-                console.error('Redirect error:', err);
-                window.location.href = 'login.html';
-            }
-        })();
-    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#008751" />
+  <title>Redirecting... | CourseMate</title>
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { primary: {
+      50: '#E8F5E9', 100: '#C8E6C9', 200: '#A5D6A7', 300: '#81C784',
+      400: '#66BB6A', 500: '#008751', 600: '#007A48', 700: '#006D3F',
+      800: '#005B34', 900: '#004A2A'
+    } } } } };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-    <div class="flex items-center justify-center min-h-screen bg-gray-50">
-        <div class="text-center">
-            <div class="inline-block w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-            <p class="mt-4 text-gray-600">Redirecting you to your dashboard...</p>
-        </div>
-    </div>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
