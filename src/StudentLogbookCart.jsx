@@ -13,7 +13,6 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({
 
 export default function StudentLogbookCart() {
   const [cart, setCart] = useState(readCart);
-  const [navMarkup, setNavMarkup] = useState("");
 
   useEffect(() => {
     const renderNavbar = () => {
@@ -37,7 +36,8 @@ export default function StudentLogbookCart() {
         html += '<a href="../../login.html"><i class="fas fa-sign-in-alt"></i> Login</a>';
         if (!isMobile) html += '<a href="../../register.html"><i class="fas fa-user-plus"></i> Register</a>';
       }
-      setNavMarkup(html);
+      const navLinks = document.getElementById("navLinks");
+      if (navLinks) navLinks.innerHTML = html;
     };
     const handleResize = () => renderNavbar();
     const handleClick = event => {
