@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { createClient } from "@supabase/supabase-js";
+
+const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+export default function AdminRedirect() {
+  const [message,setMessage] = useState("Redirecting you to your dashboard...");
+  useEffect(() => {
+    let active = true;
+    const redirect = async () => {
+      try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        const user = session?.user;
+        if (!user) {
+          window.location.replace("/login.html");
+          return;
+        }
+
+        const { data: admin, error: adminError } = await supabase
+          .from("admins").select("role").eq("user_id",user.id).maybeSingle();
+        if (adminError) throw adminError;
+        if (admin) {
+          window.location.replace(admin.role === "super_admin" ? "/admin/super-settings.html" : "/admin/dashboard.html");
+          return;
+        }
+
+        const { data: student, error: studentError } = await supabase
+          .from("students").select("user_id").eq("user_id",user.id).maybeSingle();
+        if (studentError) throw studentError;
+        window.location.replace(student ? "/student/dashboard.html" : "/complete-profile.html");
+      } catch (error) {
+        console.error("Redirect error:",error);
+        if (active) {
+          setMessage("We couldn't verify your account. Taking you to login...");
+          window.location.replace("/login.html");
+        }
+      }
+    };
+    redirect();
+    return () => { active = false; };
+  }, []);
+
+  return <main className="flex items-center justify-center min-h-screen bg-gray-50">
+    <div className="text-center">
+      <div className="inline-block w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" role="status" aria-label="Loading"/>
+      <p className="mt-4 text-gray-600">{message}</p>
+    </div>
+  </main>;
+}
