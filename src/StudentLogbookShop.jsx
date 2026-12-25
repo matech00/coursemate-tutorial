@@ -337,7 +337,7 @@ export default function StudentLogbookShop() {
     </div>
 
     <!-- Floating Cart Button -->
-    <button id="floatingCart" class="floating-cart" onclick="goToCart()">
+    <button id="floatingCart" class="floating-cart" >
         <i class="fas fa-shopping-cart"></i>
         <span>View Cart</span>
         <span class="badge" id="floatingCartCount">0</span>
