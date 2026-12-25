@@ -238,9 +238,6 @@ export default function StudentLogbookCart() {
 
         <div id="cartContent"></div>
     </div>` }} />
-      <div id="cartReactContent" />
-      <style>{`#cartReactContent { max-width:720px; margin:0 auto; padding:0 1.5rem 2rem; } #cartReactContent .cart-card { margin-bottom:1.25rem; } @media(max-width:640px){#cartReactContent{padding:0 1rem 1rem;}}`}</style>
-      <div dangerouslySetInnerHTML={{__html: ""}} />
       <CartContent html={content} />
     </div>
   );
@@ -248,7 +245,7 @@ export default function StudentLogbookCart() {
 
 function CartContent({ html }) {
   useEffect(() => {
-    const container = document.getElementById("cartReactContent");
+    const container = document.getElementById("cartContent");
     if (container) container.innerHTML = html;
   }, [html]);
   return null;
