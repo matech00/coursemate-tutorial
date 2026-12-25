@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 const CART_KEY = "logbookCart";
 const readCart = () => {
@@ -8,7 +8,6 @@ const readCart = () => {
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 export default function StudentLogbookCheckout() {
-  const [cart] = useState(readCart);
   useEffect(() => {
     const $ = id => document.getElementById(id);
     const items = readCart();
@@ -16,7 +15,6 @@ export default function StudentLogbookCheckout() {
     const itemsContent = $("itemsContent");
     const payBtn = $("payBtn");
     const statusDiv = $("paymentStatus");
-    let active = true;
     const toast = (message, type = "info") => {
       const container = $("toastContainer");
       const node = document.createElement("div");
@@ -40,7 +38,7 @@ export default function StudentLogbookCheckout() {
     if (!items.length) {
       itemsContent.innerHTML = '<p style="color:var(--muted);font-size:.9rem;">Your cart is empty.</p>';
       const redirect = window.setTimeout(() => { window.location.href = "shop.html"; }, 2000);
-      return () => { active = false; window.clearTimeout(redirect); };
+      return () => { window.clearTimeout(redirect); };
     }
     itemsContent.innerHTML = items.map(item => '<div class="checkout-item"><div class="info"><span class="code">'+escapeHtml(item.code)+'</span><span class="name">'+escapeHtml(item.name)+'</span></div><span class="price">₦'+(Number(item.price)||0).toLocaleString()+'</span></div>').join("") +
       '<div class="total-row"><span class="label">Total ('+items.length+' '+(items.length===1?"item":"items")+')</span><span class="value">₦'+total.toLocaleString()+'</span></div>';
@@ -104,7 +102,7 @@ export default function StudentLogbookCheckout() {
       }
     };
     form.addEventListener("submit",handleSubmit);
-    return () => { active = false; form.removeEventListener("submit",handleSubmit); };
+    return () => { form.removeEventListener("submit",handleSubmit); };
   }, []);
 
   return <div className="logbook-checkout-page"><style>{String.raw`
