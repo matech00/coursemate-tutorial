@@ -497,3 +497,11 @@ Commits: `cfd4f884613858effde71ecc57f43b357823c1c6` and `2317cf807b8ca2ed95bbfc0
 - [ ] Confirm GitHub Actions build for commit `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06`.
 
 Commit: `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` on `react-migration`. No production deployment, auth action, payment, email, or database write was performed.
+
+
+### React component source scan — 26 December 2026
+
+- [x] Scanned all 30 current route components in `src/` for `dangerouslySetInnerHTML`, direct `.innerHTML` writes, legacy `window.supabase` / `window.auth` globals, and inline global event handlers.
+- [x] No matches were found in the scanned route components after the Landing Page cleanup. Page-specific browser APIs used for legitimate integrations (for example QR scanning, canvas export, print, and IntersectionObserver animations) still require browser verification.
+- [x] GitHub Actions build for Landing Page commit `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` completed successfully (run `51985366655`, run 242).
+- [ ] Continue comparing legacy page-specific behaviour and API contracts; a clean source scan does not establish end-to-end parity.
