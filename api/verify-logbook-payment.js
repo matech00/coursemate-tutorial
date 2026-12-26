@@ -3,6 +3,9 @@ const nodemailer = require('nodemailer');
 
 const SITE_ORIGIN = 'https://coursemate-tutorial.vercel.app';
 const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const customField = (metadata, name) => Array.isArray(metadata?.custom_fields)
+    ? metadata.custom_fields.find(field => field?.variable_name === name)?.value
+    : undefined;
 
 module.exports = async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', SITE_ORIGIN);
@@ -35,6 +38,11 @@ module.exports = async function handler(req, res) {
         }
         if (order.status !== 'pending' || order.payment_reference) return res.status(409).json({ error: 'Order is not awaiting payment.' });
 
+        const { data: reusedReference, error: referenceError } = await db.from('logbook_orders')
+            .select('order_number').eq('payment_reference', reference).neq('order_number', orderNumber).limit(1).maybeSingle();
+        if (referenceError) throw referenceError;
+        if (reusedReference) return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
+
         const response = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(reference), {
             headers: { Authorization: 'Bearer ' + secret }
         });
@@ -43,6 +51,7 @@ module.exports = async function handler(req, res) {
         if (!response.ok || !verification.status || !transaction || transaction.status !== 'success' ||
             transaction.reference !== reference || transaction.currency !== 'NGN' ||
             Number(transaction.amount) !== Number(order.amount) * 100 ||
+            String(customField(transaction.metadata, 'order_number') || '') !== orderNumber ||
             !validEmail(order.email) ||
             String(transaction.customer?.email || '').toLowerCase() !== order.email.toLowerCase()) {
             return res.status(400).json({ error: 'Payment could not be verified for this order.' });
