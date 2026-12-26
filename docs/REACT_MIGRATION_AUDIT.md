@@ -402,3 +402,10 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Preserved authenticated-by-order-number-and-email lookup endpoint and existing response fields; prefilled email from existing `studentEmail` localStorage key.
 - [x] Receipt was already a state-driven React screen: it validates stored instant-purchase receipt context against `/api/lookup-logbook-order`, checks paid/collected status and amount, and only renders verified server order details. No receipt changes were required.
 - [ ] Fresh build/CI and browser verification remain outstanding for all three screens, including order polling, status progression, feedback form (safe non-delivery test), order lookup errors, and receipt verification/print.
+
+
+### Admin Flyer DOM reference cleanup
+
+- [x] Replaced the global `document.getElementById("flyerContent")` lookup with a React `useRef` attached to the flyer container.
+- [x] Preserved html2canvas/jsPDF generation, image readiness wait, PDF filename, loading overlay, print styles and flyer destination URL.
+- [ ] PDF download and print rendering still require browser verification; no PDF was generated during migration.
