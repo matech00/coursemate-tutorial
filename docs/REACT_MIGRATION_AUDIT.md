@@ -338,3 +338,16 @@ Commits: Student Profile `b3ead645b11710359bca9d0b9fe618aa610e8cb7`; Student Set
 - [ ] Confirm Paystack script availability and responsive payment-history table behaviour in the deployed preview before release.
 
 Commit: `465fa34876425facf28991e39d972494438729b3` on `react-migration`. No live payment, production deployment, merge, or database change was performed.
+
+
+### Student Attendance and Student QR — React state refactor (CI/browser verification pending)
+
+- [x] Student Attendance now uses React state for responsive navigation and theme; removed global window handlers and imperative sidebar/icon DOM changes.
+- [x] Preserved authenticated tutorial-student/payment access checks, attendance query scoped to the student's record, descending session/check-in ordering, summary counts, date formatting, status labels, empty/loading/error states.
+- [x] Student QR now uses React state for navigation and theme; removed global window handlers and direct sidebar/theme manipulation.
+- [x] Preserved tutorial-student/payment access checks and QR payload as the existing student ID, with the same 160px dimensions and green/white colors. The QR library is isolated to a ref with cleanup.
+- [x] No attendance records or student data are modified by either screen.
+- [ ] Verify CI for Attendance commit `f5fd171aa4341a879cba52688332759f25f4f9df` and QR commit `5560d7aa141d779309c4e140ffd62face353c2b2`.
+- [ ] Browser-test access redirects, attendance counts/sorting/date display, QR generation and cleanup, missing student ID, theme persistence and mobile sidebar. Verify the QRCode library is loaded by the page shell before considering the QR screen complete.
+
+Commits: Attendance `f5fd171aa4341a879cba52688332759f25f4f9df`; QR `5560d7aa141d779309c4e140ffd62face353c2b2`, both on `react-migration`. No production deployment, merge, payment, or database write was performed.
