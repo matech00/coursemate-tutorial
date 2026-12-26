@@ -57,9 +57,9 @@ export default function AdminDashboard() {
         supabase.from("notifications").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("attendance").select("*, students(full_name, student_id)").eq("session_date", today).order("check_in_time", { ascending: false }).limit(10),
         supabase.from("email_logs").select("id").eq("session_date", today).eq("recipient_type", "admin").maybeSingle()
+      ];
       queries.push(supabase.from("students").select("id, full_name, student_id"));
       queries.push(supabase.from("attendance").select("student_id, session_date").gte("session_date", start).lte("session_date", today));
-      }
       if (currentRole === "super_admin") {
         queries.push(supabase.from("logbook_orders").select("amount, status, order_type"));
       }
