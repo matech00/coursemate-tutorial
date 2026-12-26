@@ -416,3 +416,16 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [ ] `src/PaymentPage.jsx` still mounts the legacy payment page markup and runtime script through `dangerouslySetInnerHTML` and a dynamically appended script. This is intentionally not changed in this batch because its Paystack initiation, authenticated server verification, fee loading, existing-student redirect, and post-payment profile redirect must be reimplemented together without changing payment behavior.
 - [ ] Next payment-page task: convert the UI and lifecycle to React state/effects, reuse the shared Supabase client, retain the existing Paystack public-key configuration and `/api/verify-payment` server contract, and keep payment initiation behind explicit user interaction. Test only with safe test-mode procedures; do not initiate a real payment.
 - [ ] Vercel reported a build-rate-limit failure on the migration branch preview. This is separate from GitHub Actions build validation and does not change the production branch or production URL.
+
+### Payment Page — React state migration (browser verification pending)
+
+- [x] Replaced injected legacy HTML, `dangerouslySetInnerHTML`, dynamically appended runtime script, direct DOM updates, and global inline handlers with React JSX, state, and lifecycle cleanup.
+- [x] Reused the shared Supabase client for authenticated user lookup, student payment-status lookup, and dynamic `full_fee` / `monthly_fee` settings.
+- [x] Preserved unauthenticated login redirect, missing-student registration redirect, already-paid dashboard redirect, fee defaults, full/monthly plan amounts, and payment-page history guard.
+- [x] Preserved the existing Paystack setup payload, CMT reference format, NGN amount conversion, plan/user metadata, callback, cancellation feedback, and configured public-key override with the legacy test-key fallback.
+- [x] Preserved authenticated `POST /api/verify-payment` server verification and the success Student ID modal/profile redirect. Payment status remains server-authoritative.
+- [ ] Browser-test authentication redirects, fee loading/failure, Paystack script availability, modal open/close, callback verification, and success redirect using a safe test account and test-mode credentials only.
+- [ ] Confirm the actual configured Paystack key for the payment entry before any controlled test. No payment, order, or email was initiated during this migration.
+- [ ] GitHub Actions build verification is pending; Vercel preview deployment remains paused due to the reported build-rate limit.
+
+Commits: Payment Page React conversion `af5271d55ce79c2192e85ab0893b334a0036f945`; authenticated history-guard correction `5685f9ccbe2077eb912e3078ccc89e4f632886be`, on `react-migration`. No production merge, production deployment, database schema change, or real transaction was performed.
