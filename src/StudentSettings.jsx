@@ -44,8 +44,16 @@ export default function StudentSettings() {
       user=session?.user;
       if(!user){showModal("fa-exclamation-circle","Not Logged In","Please log in first.","error");window.setTimeout(()=>window.location.href="/login.html",2000);return;}
       currentUser=user;
-      const {data,error}=await supabase.from("students").select("*").eq("user_id",user.id).single();
-      if(error||!data){showModal("fa-exclamation-circle","Not Found","Student record not found.","error");return;}
+      const {data,error}=await supabase.from("students").select("*").eq("user_id",user.id).maybeSingle();
+      if(error)throw error;
+      if(!data || data.is_tutorial_student !== true){
+        window.location.href="/student/logbook/shop.html";
+        return;
+      }
+      if(!["paid","monthly_active"].includes(data.payment_status)){
+        window.location.href="/payment.html";
+        return;
+      }
       studentData=data;
       el("display-name").textContent=data.full_name||"—";
       el("display-student-id").textContent=data.student_id||"—";
