@@ -57,10 +57,8 @@ export default function AdminDashboard() {
         supabase.from("notifications").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("attendance").select("*, students(full_name, student_id)").eq("session_date", today).order("check_in_time", { ascending: false }).limit(10),
         supabase.from("email_logs").select("id").eq("session_date", today).eq("recipient_type", "admin").maybeSingle()
-      ];
-      if (currentRole === "admin") {
-        queries.push(supabase.from("students").select("id, full_name, student_id"));
-        queries.push(supabase.from("attendance").select("student_id, session_date").gte("session_date", start).lte("session_date", today));
+      queries.push(supabase.from("students").select("id, full_name, student_id"));
+      queries.push(supabase.from("attendance").select("student_id, session_date").gte("session_date", start).lte("session_date", today));
       }
       if (currentRole === "super_admin") {
         queries.push(supabase.from("logbook_orders").select("amount, status, order_type"));
@@ -87,20 +85,16 @@ export default function AdminDashboard() {
       setActivity(activityResult.data || []);
       setSessionClosed(Boolean(sessionResult.data));
 
-      if (currentRole === "admin") {
-        const students = results[7].data || [];
-        const attendanceRows = results[8].data || [];
-        const counts = new Map();
-        attendanceRows.forEach((row) => counts.set(row.student_id, (counts.get(row.student_id) || 0) + 1));
-        const ranked = students.map((student) => ({ ...student, attended: counts.get(student.id) || 0 }))
-          .sort((a, b) => b.attended - a.attended).slice(0, 5);
-        setTopStudents(ranked);
-      } else {
-        setTopStudents([]);
-      }
+      const students = results[7].data || [];
+      const attendanceRows = results[8].data || [];
+      const counts = new Map();
+      attendanceRows.forEach((row) => counts.set(row.student_id, (counts.get(row.student_id) || 0) + 1));
+      const ranked = students.map((student) => ({ ...student, attended: counts.get(student.id) || 0 }))
+        .sort((a, b) => b.attended - a.attended).slice(0, 5);
+      setTopStudents(ranked);
 
-      if (currentRole === "super_admin") {
-        const orders = results[7].data || [];
+            if (currentRole === "super_admin") {
+        const orders = results[9].data || [];
         const normal = orders.filter((o) => ["accepted", "processing", "ready", "picked_up"].includes(o.status) && (o.order_type === "normal" || !o.order_type));
         const instant = orders.filter((o) => ["paid_instant", "collected"].includes(o.status));
         setLogbook({
@@ -235,10 +229,10 @@ export default function AdminDashboard() {
       </section>}
 
       <section className="grid-2">
-        {!isSuperAdmin && <div className="top-students-list" id="topStudentListCard">
+        <div className="top-students-list" id="topStudentListCard">
           <div className="section-title"><i className="fas fa-trophy text-primary" /> Top Students</div>
           <div id="topStudentsList">{topStudents.length ? topStudents.map((student, index) => <div className="top-student-item" key={student.id}><span className="rank">#{index + 1}</span><span className="name">{student.full_name || "Unknown"}</span><span className={"attendance-badge " + (student.attended < 3 ? "low" : student.attended < 6 ? "medium" : "high")}>{student.attended} days</span></div>) : <p className="text-sm text-muted">{loading ? "Loading top students..." : "No attendance records yet this month."}</p>}</div>
-        </div>}
+        </div>
         <div className="recent-activity-section">
           <div className="section-title"><i className="fas fa-clock text-primary" /> Recent Activity</div>
           <div id="recentActivityList">{activity.length ? activity.map((record) => {
