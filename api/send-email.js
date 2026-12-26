@@ -62,22 +62,6 @@ module.exports = async function handler(req, res) {
 
         const supabase = createAdminClient();
 
-        if (body.type === 'order_received') {
-            const orderNumber = String(body.order_number || '').trim();
-            if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
-            const { data: order } = await supabase.from('logbook_orders')
-                .select('order_number,email,student_name,logbook_code,logbook_name,amount,status')
-                .eq('order_number', orderNumber).maybeSingle();
-            if (!order || order.status !== 'accepted' || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
-            await mailer.sendMail({
-                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
-                subject: 'Order Received - ' + order.order_number,
-                text: 'Hello ' + (order.student_name || 'Student') + ', your logbook order ' + order.order_number + ' has been received.',
-                html: '<h2>Order Received</h2><p>Hello <b>' + escapeHtml(order.student_name || 'Student') + '</b>, we have received your logbook request.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Amount:</b> ₦' + Number(order.amount || 0).toLocaleString('en-NG') + '</p>'
-            });
-            return res.status(200).json({ success: true, type: 'order_received' });
-        }
-
         if (body.type === 'ready_for_pickup') {
             if (!await requireAdmin(req, supabase)) return res.status(403).json({ error: 'Administrator access required.' });
             const orderNumber = String(body.order_number || '').trim();
