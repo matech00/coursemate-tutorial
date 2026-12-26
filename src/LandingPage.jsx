@@ -80,26 +80,6 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
         </div>
     </section>
 
-    <!-- ========== STATS BAR ========== -->
-    <section class="py-8 bg-white border-y border-gray-100">
-        <div class="max-w-4xl mx-auto px-4">
-            <div class="grid grid-cols-3 gap-4">
-                <div class="text-center">
-                    <p class="text-3xl font-bold text-primary-500">90+</p>
-                    <p class="text-sm text-gray-500">Students Enrolled</p>
-                </div>
-                <div class="text-center border-l border-r border-gray-200">
-                    <p class="text-3xl font-bold text-primary-500">95%</p>
-                    <p class="text-sm text-gray-500">Attendance Rate</p>
-                </div>
-                <div class="text-center">
-                    <p class="text-3xl font-bold text-primary-500">4.8</p>
-                    <p class="text-sm text-gray-500">Student Rating</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- ========== OUR SERVICES ========== -->
     <section id="services" class="py-16 bg-white">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -526,6 +506,27 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 
     <!-- ========== SCRIPTS ========== -->`;
 
+function LandingStats() {
+  return <section className="py-8 bg-white border-y border-gray-100">
+    <div className="max-w-4xl mx-auto px-4">
+      <div className="grid grid-cols-3 gap-4">
+        <div className="text-center">
+          <p className="text-3xl font-bold text-primary-500">90+</p>
+          <p className="text-sm text-gray-500">Students Enrolled</p>
+        </div>
+        <div className="text-center border-l border-r border-gray-200">
+          <p className="text-3xl font-bold text-primary-500">95%</p>
+          <p className="text-sm text-gray-500">Attendance Rate</p>
+        </div>
+        <div className="text-center">
+          <p className="text-3xl font-bold text-primary-500">4.8</p>
+          <p className="text-sm text-gray-500">Student Rating</p>
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
 function LandingNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
@@ -652,5 +653,15 @@ function useOriginalHomepageBehaviour() {
 
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  return <><LandingNavigation /><div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} /></>;
+  const statsMarker = "    <!-- ========== OUR SERVICES ========== -->";
+  const servicesStart = originalHomepageMarkup.indexOf(statsMarker);
+  const beforeStats = originalHomepageMarkup.slice(0, originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->"));
+  const heroAndStatsGap = originalHomepageMarkup.slice(originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->"), servicesStart);
+  const afterStats = originalHomepageMarkup.slice(servicesStart);
+  return <>
+    <LandingNavigation />
+    <div dangerouslySetInnerHTML={{ __html: beforeStats + heroAndStatsGap }} />
+    <LandingStats />
+    <div dangerouslySetInnerHTML={{ __html: afterStats }} />
+  </>;
 }
