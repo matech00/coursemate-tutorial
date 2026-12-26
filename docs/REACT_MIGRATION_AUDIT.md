@@ -409,3 +409,10 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Replaced the global `document.getElementById("flyerContent")` lookup with a React `useRef` attached to the flyer container.
 - [x] Preserved html2canvas/jsPDF generation, image readiness wait, PDF filename, loading overlay, print styles and flyer destination URL.
 - [ ] PDF download and print rendering still require browser verification; no PDF was generated during migration.
+
+
+### Remaining migration exception identified during screen inventory
+
+- [ ] `src/PaymentPage.jsx` still mounts the legacy payment page markup and runtime script through `dangerouslySetInnerHTML` and a dynamically appended script. This is intentionally not changed in this batch because its Paystack initiation, authenticated server verification, fee loading, existing-student redirect, and post-payment profile redirect must be reimplemented together without changing payment behavior.
+- [ ] Next payment-page task: convert the UI and lifecycle to React state/effects, reuse the shared Supabase client, retain the existing Paystack public-key configuration and `/api/verify-payment` server contract, and keep payment initiation behind explicit user interaction. Test only with safe test-mode procedures; do not initiate a real payment.
+- [ ] Vercel reported a build-rate-limit failure on the migration branch preview. This is separate from GitHub Actions build validation and does not change the production branch or production URL.
