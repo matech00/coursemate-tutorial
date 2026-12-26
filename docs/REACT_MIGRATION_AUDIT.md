@@ -724,3 +724,16 @@ This source review made no API calls to the deployed application and performed n
 - [ ] Run a complete secret scan (including Git history) before release. This inventory only checks current tracked paths and selected configuration; it does not prove no credentials were ever committed in past history.
 
 No tracked files were deleted, no backend was deployed, no credentials were printed, and no production branch changes were made in this review.
+
+
+### React preview route and static-asset smoke check — 27 December 2026
+
+- [x] Fetched the last completed React preview (commit `809c3c8`) without signing in or submitting forms. Homepage, login, registration, payment, admin dashboard and student dashboard HTML entry routes returned HTTP 200.
+- [x] The compiled React JavaScript bundle and both emitted CSS bundles returned HTTP 200 with expected content types. The React JS bundle was approximately 1.03 MB.
+- [x] The logbook shop entry route also returned HTTP 200. This confirms the multi-page entry shell is served, not that authenticated data loading, interactions, or role routing are browser-tested.
+- [x] Found a reproducible favicon 404: homepage, login and registration shells referenced `/favicon.png`, and payment referenced `/assets/images/favicon.png`; neither path exists in the deployed output. The actual emitted image asset is `/assets/favicon-CUNeZVxx.png`, which returned HTTP 200.
+- [x] Updated `index.html`, `login.html`, `register.html` and `payment.html` on `react-migration` to reference the emitted favicon asset. This change is awaiting its new preview build and a repeat 200 check.
+- [ ] A real browser session is still required to verify React hydration/rendering, console errors, mobile layout, login/registration, role-specific redirects, Paystack test-mode behavior, QR scanning, PDF generation and state-changing flows. The available preview fetch does not execute browser JavaScript or provide screenshots/console logs.
+- [ ] The latest favicon-fix commit's GitHub Actions build and Vercel preview were queued at the time of this note; verify both before considering the shell fix complete.
+
+No form was submitted, no authentication attempted, no customer data fetched, and no payment/order/email/notification action was triggered.
