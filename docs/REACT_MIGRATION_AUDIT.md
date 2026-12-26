@@ -358,7 +358,7 @@ Commits: Attendance `f5fd171aa4341a879cba52688332759f25f4f9df`; QR `5560d7aa141d
 - [x] Moved QR-library mounting to a React ref and added deterministic cleanup; removed direct document ID lookup and `innerHTML` manipulation for the QR placeholder.
 - [x] Preserved the existing 120px student-ID QR payload, card front/back layout, student access redirects, ID status labels, download via html2canvas, and native file sharing where supported.
 - [x] Corrected theme lifecycle so navigating away from the ID card does not unconditionally remove the user's persisted dark theme class.
-- [ ] Verify CI for commit `2a7a0e9224d7d2fe58031b03b6aede4d54783437`.
+- [x] Included in the successful fresh branch build `51982137883` after the shared Attendance stylesheet correction.
 - [ ] Browser-test QR generation, image download, native share/fallback, avatar CORS rendering, and mobile card layout.
 
 Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No external share or download was triggered during migration.
