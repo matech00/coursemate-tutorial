@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 
 const pageStyles = String.raw`
@@ -506,479 +506,293 @@ const pageStyles = String.raw`
         .hidden { display: none; }
         .flex-1 { flex: 1; }
     `;
-const pageMarkup = String.raw`<!-- ===== SIDEBAR ===== -->
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-    <aside class="sidebar" id="sidebar">
-        <div class="brand">Course<span>Mate</span></div>
-        <nav>
-            <a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
-            <a href="students.html" class="active"><i class="fas fa-users"></i> Students</a>
-            <a href="payments.html"><i class="fas fa-credit-card"></i> Payments</a>
-            <a href="attendance.html"><i class="fas fa-clipboard-list"></i> Attendance</a>
-            <a href="analytics.html"><i class="fas fa-chart-bar"></i> Progress</a>
-            <a href="announcements.html"><i class="fas fa-bullhorn"></i> Announcements</a>
-            <a href="settings.html" id="settingsLink"><i class="fas fa-cog"></i> Settings</a>
-             <a href="flyer.html"><i class="fas fa-print"></i> Print Flyer</a>
-            <a href="/admin/print-orders.html" class="menu-item">
-                <i class="fas fa-print"></i> Logbook Print Queue
-            <a href="super-settings.html" id="superSettingsLink" style="display: none;">
-                <i class="fas fa-crown"></i> Super Admin
-            </a>
-        </nav>
-        <button class="theme-toggle" onclick="toggleTheme()">
-            <i class="fas fa-moon"></i> Dark Mode
-        </button>
-        <button class="logout-btn" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
-    </aside>
+const STATUS = {
+  paid: { label: "Fully Paid", className: "badge-paid" },
+  monthly_active: { label: "Monthly Active", className: "badge-monthly" },
+  expired: { label: "Expired", className: "badge-expired" },
+  pending: { label: "Pending", className: "badge-pending" },
+};
 
-    <!-- ===== MAIN ===== -->
-    <div class="main-content">
-        <div class="topbar">
-            <div class="flex-center">
-                <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
-                <h1 class="text-xl font-bold" style="margin:0;">Students</h1>
-            </div>
-            <div class="flex-center">
-                <!-- Notification Bell -->
-                <div class="notif-wrapper">
-                    <button class="bell-btn" id="notificationBell">
-                        <i class="fas fa-bell"></i>
-                    </button>
-                    <span class="notif-badge" id="unreadBadge">0</span>
-                    <div class="notif-dropdown" id="notificationDropdown">
-                        <div id="notificationList"><div class="notif-empty">No notifications</div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString() : "—";
+}
 
-        <!-- Filters & Export -->
-        <div class="search-filters mb-4">
-            <input type="text" id="searchInput" placeholder="Search students..." class="input-field flex-1" />
-            <select id="filterStatus" class="filter-select">
-                <option value="all">All Status</option>
-                <option value="paid">Fully Paid</option>
-                <option value="monthly_active">Monthly Active</option>
-                <option value="expired">Expired</option>
-                <option value="pending">Pending</option>
-            </select>
-            <button onclick="exportCSV()" class="btn-download">
-                <i class="fas fa-download mr-1"></i> Export CSV
-            </button>
-        </div>
-
-        <!-- Table -->
-        <div class="table-card">
-            <div class="table-title">
-                <div class="title-left">
-                    <i class="fas fa-list text-primary"></i> All Students
-                </div>
-                <div class="title-right">
-                    <span class="text-sm text-muted" id="studentCount">0 students</span>
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Department</th>
-                            <th>Status</th>
-                            <th>Student ID</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="studentTableBody">
-                        <tr><td colspan="6" class="text-center text-gray-400 py-4">Loading...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===== STUDENT PROFILE MODAL ===== -->
-    <div class="modal-overlay" id="studentModal">
-        <div class="modal-box">
-            <div class="modal-header">
-                <h2><i class="fas fa-user text-primary mr-2"></i> Student Profile</h2>
-                <button class="close-btn" onclick="closeStudentModal()">&times;</button>
-            </div>
-            <div id="modalContent">
-                <p class="text-center text-gray-400 py-4">Loading...</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===== SCRIPTS ===== -->`;
-const pageRuntime = String.raw`// ============================================================
-        // SIDEBAR TOGGLE
-        // ============================================================
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('open');
-            document.getElementById('sidebarOverlay').classList.toggle('active');
-        }
-        function closeSidebar() {
-            document.getElementById('sidebar').classList.remove('open');
-            document.getElementById('sidebarOverlay').classList.remove('active');
-        }
-        window.addEventListener('resize', function() {
-            if (window.innerWidth > 768) closeSidebar();
-        });
-
-        // ============================================================
-        // DARK MODE
-        // ============================================================
-        function loadTheme() {
-            const dark = localStorage.getItem('theme') === 'dark';
-            document.body.classList.toggle('dark', dark);
-            const icon = document.querySelector('.theme-toggle i');
-            if (icon) icon.className = dark ? 'fas fa-sun' : 'fas fa-moon';
-        }
-        function toggleTheme() {
-            const isDark = document.body.classList.toggle('dark');
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
-            const icon = document.querySelector('.theme-toggle i');
-            if (icon) icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
-        }
-        loadTheme();
-
-        // ============================================================
-        // LOGOUT
-        // ============================================================
-        window.handleLogout = async function() {
-            try { await window.courseMateSupabase.auth.signOut(); window.location.href = '../login.html'; }
-            catch (e) { window.location.href = '../login.html'; }
-        };
-
-        // ============================================================
-        // SUPABASE CLIENT
-        // ============================================================
-        const supabaseClient = window.courseMateSupabase;
-        async function getCurrentUser() {
-            const { data, error } = await window.courseMateSupabase.auth.getUser();
-            if (error) throw error;
-            return data?.user || null;
-        }
-
-        // ============================================================
-        // SHOW / HIDE SUPER ADMIN LINK
-        // ============================================================
-        async function updateSidebarForRole() {
-            try {
-                const user = await getCurrentUser();
-                if (!user) return;
-
-                const { data, error } = await supabaseClient
-                    .from('admins')
-                    .select('role')
-                    .eq('user_id', user.id)
-                    .single();
-
-                if (error) throw error;
-
-                const isSuper = data?.role === 'super_admin';
-                const superLink = document.getElementById('superSettingsLink');
-                if (superLink) {
-                    superLink.style.display = isSuper ? 'flex' : 'none';
-                }
-            } catch (err) {
-                console.warn('Could not fetch role – hiding super admin link.', err);
-                const superLink = document.getElementById('superSettingsLink');
-                if (superLink) superLink.style.display = 'none';
-            }
-        }
-
-        // ============================================================
-        // NOTIFICATIONS
-        // ============================================================
-        async function fetchNotifications(userId) {
-            try {
-                const { data, error } = await supabaseClient
-                    .from('notifications')
-                    .select('*')
-                    .eq('user_id', userId)
-                    .order('created_at', { ascending: false });
-                if (error) throw error;
-                return data || [];
-            } catch (e) { return []; }
-        }
-
-        function renderNotifications(notifications) {
-            const list = document.getElementById('notificationList');
-            const badge = document.getElementById('unreadBadge');
-            const unread = notifications.filter(n => !n.is_read);
-
-            badge.textContent = unread.length;
-            badge.classList.toggle('show', unread.length > 0);
-
-            if (!notifications.length) {
-                list.innerHTML = '<div class="notif-empty">No notifications</div>';
-                return;
-            }
-
-            list.innerHTML = notifications.map(n => \`
-                <div class="notif-item \${!n.is_read ? 'unread' : ''}">
-                    <div class="title">\${n.title}</div>
-                    <div class="msg">\${n.message}</div>
-                    <div class="time">\${new Date(n.created_at).toLocaleDateString()} \${new Date(n.created_at).toLocaleTimeString()}</div>
-                    \${!n.is_read ? \`<span class="mark-read" onclick="markAsRead('\${n.id}')">Mark as read</span>\` : ''}
-                </div>
-            \`).join('');
-        }
-
-        async function markAsRead(id) {
-            try {
-                await supabaseClient.from('notifications').update({ is_read: true }).eq('id', id);
-                await loadNotifications();
-            } catch (e) {}
-        }
-
-        async function loadNotifications() {
-            const user = await getCurrentUser();
-            if (!user) return;
-            const data = await fetchNotifications(user.id);
-            renderNotifications(data);
-        }
-
-        document.getElementById('notificationBell').addEventListener('click', (e) => {
-            e.stopPropagation();
-            document.getElementById('notificationDropdown').classList.toggle('active');
-        });
-        document.addEventListener('click', () => {
-            document.getElementById('notificationDropdown').classList.remove('active');
-        });
-
-        // ============================================================
-        // STUDENT MODAL
-        // ============================================================
-        function closeStudentModal() {
-            document.getElementById('studentModal').classList.remove('active');
-        }
-        document.getElementById('studentModal').addEventListener('click', function(e) {
-            if (e.target === this) closeStudentModal();
-        });
-
-        async function viewStudent(studentId) {
-            const modal = document.getElementById('studentModal');
-            const content = document.getElementById('modalContent');
-            modal.classList.add('active');
-            content.innerHTML = '<p class="text-center text-gray-400 py-4">Loading...</p>';
-
-            try {
-                const { data: student, error: studentError } = await supabaseClient
-                    .from('students')
-                    .select('*')
-                    .eq('id', studentId)
-                    .single();
-
-                if (studentError) throw studentError;
-
-                const { data: attendance, error: attError } = await supabaseClient
-                    .from('attendance')
-                    .select('session_date, check_in_time, status')
-                    .eq('student_id', studentId)
-                    .order('session_date', { ascending: false })
-                    .limit(10);
-
-                if (attError) throw attError;
-
-                const statusMap = {
-                    'paid': { label: 'Fully Paid', cls: 'badge-paid' },
-                    'monthly_active': { label: 'Monthly Active', cls: 'badge-monthly' },
-                    'expired': { label: 'Expired', cls: 'badge-expired' },
-                    'pending': { label: 'Pending', cls: 'badge-pending' }
-                };
-                const statusInfo = statusMap[student.payment_status] || statusMap['pending'];
-
-                let attendanceHtml = '';
-                if (attendance && attendance.length > 0) {
-                    attendanceHtml = attendance.map(a => \`
-                        <div class="attendance-item">
-                            <span class="date">\${a.session_date || '—'}</span>
-                            <span>\${a.check_in_time || '—'}</span>
-                            <span class="status \${a.status}">\${a.status ? a.status.toUpperCase() : '—'}</span>
-                        </div>
-                    \`).join('');
-                } else {
-                    attendanceHtml = '<p class="text-sm text-gray-400">No attendance records found.</p>';
-                }
-
-                content.innerHTML = \`
-                    <div class="modal-row"><span class="label">Full Name</span><span class="value">\${student.full_name || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Student ID</span><span class="value">\${student.student_id || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Email</span><span class="value">\${student.email || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Phone</span><span class="value">\${student.phone || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Department</span><span class="value">\${student.department || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Program</span><span class="value">\${student.program || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Level</span><span class="value">\${student.level || '—'}</span></div>
-                    <div class="modal-row"><span class="label">Payment Status</span><span class="value"><span class="badge-status \${statusInfo.cls}">\${statusInfo.label}</span></span></div>
-                    <div class="modal-row"><span class="label">Joined</span><span class="value">\${student.created_at ? new Date(student.created_at).toLocaleDateString() : '—'}</span></div>
-                    <div class="modal-section-title"><i class="fas fa-clock mr-2"></i>Recent Attendance</div>
-                    \${attendanceHtml}
-                    <div class="mt-4">
-                        <button onclick="closeStudentModal()" class="btn-secondary-sm">Close</button>
-                    </div>
-                \`;
-
-            } catch (err) {
-                console.error('View student error:', err);
-                content.innerHTML = '<p class="text-center text-red-500 py-4">Failed to load student details.</p>';
-            }
-        }
-
-        // ============================================================
-        // EXPORT CSV
-        // ============================================================
-        async function exportCSV() {
-            try {
-                const statusFilter = document.getElementById('filterStatus').value;
-                let query = supabaseClient
-                    .from('students')
-                    .select('full_name, email, phone, department, program, level, student_id, payment_status, created_at');
-
-                if (statusFilter !== 'all') {
-                    query = query.eq('payment_status', statusFilter);
-                }
-
-                const { data: students, error } = await query;
-
-                if (error) throw error;
-
-                if (!students || students.length === 0) {
-                    alert('No students to export.');
-                    return;
-                }
-
-                const headers = ['Name', 'Email', 'Phone', 'Department', 'Program', 'Level', 'Student ID', 'Payment Status', 'Joined'];
-                const rows = students.map(s => [
-                    s.full_name || '',
-                    s.email || '',
-                    s.phone || '',
-                    s.department || '',
-                    s.program || '',
-                    s.level || '',
-                    s.student_id || '',
-                    s.payment_status || '',
-                    s.created_at ? new Date(s.created_at).toLocaleDateString() : ''
-                ]);
-
-                const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
-                const blob = new Blob([csvContent], { type: 'text/csv' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = \`students_\${new Date().toISOString().split('T')[0]}.csv\`;
-                link.click();
-                URL.revokeObjectURL(url);
-
-            } catch (err) {
-                console.error('Export error:', err);
-                alert('Failed to export CSV.');
-            }
-        }
-
-        // ============================================================
-        // LOAD STUDENTS
-        // ============================================================
-        let studentsCache = [];
-
-        async function loadStudents() {
-            try {
-                const search = document.getElementById('searchInput').value.toLowerCase();
-                const statusFilter = document.getElementById('filterStatus').value;
-
-                let query = supabaseClient
-                    .from('students')
-                    .select('id, full_name, email, department, payment_status, student_id')
-                    .order('full_name');
-
-                if (statusFilter !== 'all') {
-                    query = query.eq('payment_status', statusFilter);
-                }
-
-                const { data: students, error } = await query;
-
-                if (error) throw error;
-
-                studentsCache = students || [];
-                renderStudents(studentsCache, search);
-
-            } catch (err) {
-                console.error('Load students error:', err);
-                document.getElementById('studentTableBody').innerHTML = \`<tr><td colspan="6" class="text-center text-red-500 py-4">Failed to load students.</td></tr>\`;
-            }
-        }
-
-        function renderStudents(students, search) {
-            const tbody = document.getElementById('studentTableBody');
-            const countEl = document.getElementById('studentCount');
-
-            if (!students || students.length === 0) {
-                tbody.innerHTML = \`<tr><td colspan="6" class="text-center text-gray-400 py-4">No students found.</td></tr>\`;
-                countEl.textContent = '0 students';
-                return;
-            }
-
-            const statusMap = {
-                'paid': { label: 'Fully Paid', cls: 'badge-paid' },
-                'monthly_active': { label: 'Monthly Active', cls: 'badge-monthly' },
-                'expired': { label: 'Expired', cls: 'badge-expired' },
-                'pending': { label: 'Pending', cls: 'badge-pending' }
-            };
-
-            const filtered = search
-                ? students.filter(s =>
-                    (s.full_name?.toLowerCase().includes(search) ||
-                    s.email?.toLowerCase().includes(search) ||
-                    s.student_id?.toLowerCase().includes(search))
-                )
-                : students;
-
-            countEl.textContent = \`\${filtered.length} students\`;
-
-            tbody.innerHTML = filtered.map(s => {
-                const info = statusMap[s.payment_status] || statusMap['pending'];
-                return \`
-                    <tr>
-                        <td data-label="Name" class="py-2 font-medium">\${s.full_name || '—'}</td>
-                        <td data-label="Department" class="py-2">\${s.department || '—'}</td>
-                        <td data-label="Status" class="py-2"><span class="badge-status \${info.cls}">\${info.label}</span></td>
-                        <td data-label="Student ID" class="py-2">\${s.student_id || '—'}</td>
-                        <td data-label="Action" class="py-2">
-                            <button onclick="viewStudent('\${s.id}')" class="btn-primary-sm"><i class="fas fa-eye mr-1"></i> View</button>
-                        </td>
-                    </tr>
-                \`;
-            }).join('');
-        }
-
-        // ============================================================
-        // FILTER & SEARCH EVENTS
-        // ============================================================
-        document.getElementById('searchInput').addEventListener('input', loadStudents);
-        document.getElementById('filterStatus').addEventListener('change', loadStudents);
-
-        // ============================================================
-        // INIT
-        // ============================================================
-        (async function initStudentsPage() { await updateSidebarForRole(); await loadNotifications(); await loadStudents(); })();`;
+function escapeCsv(value) {
+  const text = String(value ?? "");
+  return '"' + text.replace(/"/g, '""') + '"';
+}
 
 export default function AdminStudents() {
-  const initialized = useRef(false);
+  const [students, setStudents] = useState([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [attendance, setAttendance] = useState([]);
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem("theme") === "dark"; } catch { return false; }
+  });
+
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-    window.courseMateSupabase = supabase;
-    const script = document.createElement("script");
-    script.text = pageRuntime;
-    document.body.appendChild(script);
-    return () => {
-      script.remove();
-      if (window.courseMateSupabase === supabase) delete window.courseMateSupabase;
-    };
+    document.body.classList.toggle("dark", darkMode);
+    try { localStorage.setItem("theme", darkMode ? "dark" : "light"); } catch {}
+    return () => document.body.classList.remove("dark");
+  }, [darkMode]);
+
+  useEffect(() => {
+    let active = true;
+    async function initialise() {
+      setLoading(true);
+      setError("");
+      try {
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError) throw userError;
+        const user = userData?.user;
+        if (!user) {
+          window.location.href = "../login.html";
+          return;
+        }
+
+        const { data: admin, error: adminError } = await supabase
+          .from("admins").select("role").eq("user_id", user.id).maybeSingle();
+        if (adminError) throw adminError;
+        if (!admin) {
+          window.location.href = "../login.html";
+          return;
+        }
+        if (active) setIsSuperAdmin(admin.role === "super_admin");
+
+        const [studentResult, notificationResult] = await Promise.all([
+          supabase.from("students")
+            .select("id, full_name, email, department, payment_status, student_id")
+            .order("full_name"),
+          supabase.from("notifications")
+            .select("*").eq("user_id", user.id)
+            .order("created_at", { ascending: false }),
+        ]);
+        if (studentResult.error) throw studentResult.error;
+        if (notificationResult.error) throw notificationResult.error;
+        if (active) {
+          setStudents(studentResult.data || []);
+          setNotifications(notificationResult.data || []);
+        }
+      } catch (err) {
+        console.error("Admin students initialisation failed:", err);
+        if (active) setError("We couldn't load the student records. Please try again.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    initialise();
+    return () => { active = false; };
   }, []);
+
+  const filteredStudents = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return students.filter(student => {
+      const matchesStatus = statusFilter === "all" || student.payment_status === statusFilter;
+      const matchesSearch = !term ||
+        student.full_name?.toLowerCase().includes(term) ||
+        student.email?.toLowerCase().includes(term) ||
+        student.student_id?.toLowerCase().includes(term);
+      return matchesStatus && matchesSearch;
+    });
+  }, [students, search, statusFilter]);
+
+  async function openStudent(studentId) {
+    setSelectedStudent(null);
+    setAttendance([]);
+    setModalError("");
+    setModalLoading(true);
+    try {
+      const { data: student, error: studentError } = await supabase
+        .from("students").select("*").eq("id", studentId).single();
+      if (studentError) throw studentError;
+      const { data: records, error: attendanceError } = await supabase
+        .from("attendance")
+        .select("session_date, check_in_time, status")
+        .eq("student_id", studentId)
+        .order("session_date", { ascending: false }).limit(10);
+      if (attendanceError) throw attendanceError;
+      setSelectedStudent(student);
+      setAttendance(records || []);
+    } catch (err) {
+      console.error("Student details failed:", err);
+      setModalError("Failed to load student details.");
+    } finally {
+      setModalLoading(false);
+    }
+  }
+
+  async function markAsRead(id) {
+    const { error: updateError } = await supabase
+      .from("notifications").update({ is_read: true }).eq("id", id);
+    if (updateError) {
+      console.error("Notification update failed:", updateError);
+      return;
+    }
+    setNotifications(current => current.map(item =>
+      item.id === id ? { ...item, is_read: true } : item
+    ));
+  }
+
+  function exportCsv() {
+    if (!filteredStudents.length) {
+      window.alert("No students to export.");
+      return;
+    }
+    const headers = ["Name", "Email", "Phone", "Department", "Program", "Level", "Student ID", "Payment Status", "Joined"];
+    const rows = filteredStudents.map(student => [
+      student.full_name, student.email, student.phone, student.department,
+      student.program, student.level, student.student_id, student.payment_status,
+      formatDate(student.created_at),
+    ]);
+    const csv = [headers, ...rows].map(row => row.map(escapeCsv).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "students_" + new Date().toISOString().split("T")[0] + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function logout() {
+    try { await supabase.auth.signOut(); } finally { window.location.href = "../login.html"; }
+  }
+
+  const unreadCount = notifications.filter(item => !item.is_read).length;
+
   return <>
     <style>{pageStyles}</style>
-    <div dangerouslySetInnerHTML={{ __html: pageMarkup }} />
+    <div className={"sidebar-overlay" + (sidebarOpen ? " active" : "")} onClick={() => setSidebarOpen(false)} />
+    <aside className={"sidebar" + (sidebarOpen ? " open" : "")}>
+      <div className="brand">Course<span>Mate</span></div>
+      <nav>
+        <a href="dashboard.html"><i className="fas fa-home" /> Dashboard</a>
+        <a href="students.html" className="active"><i className="fas fa-users" /> Students</a>
+        <a href="payments.html"><i className="fas fa-credit-card" /> Payments</a>
+        <a href="attendance.html"><i className="fas fa-clipboard-list" /> Attendance</a>
+        <a href="analytics.html"><i className="fas fa-chart-bar" /> Progress</a>
+        <a href="announcements.html"><i className="fas fa-bullhorn" /> Announcements</a>
+        <a href="settings.html"><i className="fas fa-cog" /> Settings</a>
+        <a href="flyer.html"><i className="fas fa-print" /> Print Flyer</a>
+        <a href="/admin/print-orders.html" className="menu-item"><i className="fas fa-print" /> Logbook Print Queue</a>
+        {isSuperAdmin && <a href="super-settings.html"><i className="fas fa-crown" /> Super Admin</a>}
+      </nav>
+      <button className="theme-toggle" onClick={() => setDarkMode(value => !value)}>
+        <i className={"fas " + (darkMode ? "fa-sun" : "fa-moon")} /> {darkMode ? "Light Mode" : "Dark Mode"}
+      </button>
+      <button className="logout-btn" onClick={logout}><i className="fas fa-sign-out-alt" /> Logout</button>
+    </aside>
+
+    <main className="main-content">
+      <div className="topbar">
+        <div className="flex-center">
+          <button className="menu-toggle" onClick={() => setSidebarOpen(value => !value)} aria-label="Toggle navigation">
+            <i className="fas fa-bars" />
+          </button>
+          <h1 className="text-xl font-bold" style={{ margin: 0 }}>Students</h1>
+        </div>
+        <div className="flex-center">
+          <div className="notif-wrapper">
+            <button className="bell-btn" onClick={() => setNotificationsOpen(value => !value)} aria-label="Notifications">
+              <i className="fas fa-bell" />
+            </button>
+            <span className={"notif-badge" + (unreadCount ? " show" : "")}>{unreadCount}</span>
+            {notificationsOpen && <div className="notif-dropdown active">
+              <div>
+                {!notifications.length ? <div className="notif-empty">No notifications</div> :
+                  notifications.map(item => <div className={"notif-item" + (!item.is_read ? " unread" : "")} key={item.id}>
+                    <div className="title">{item.title}</div>
+                    <div className="msg">{item.message}</div>
+                    <div className="time">{new Date(item.created_at).toLocaleDateString()} {new Date(item.created_at).toLocaleTimeString()}</div>
+                    {!item.is_read && <button className="mark-read" onClick={() => markAsRead(item.id)}>Mark as read</button>}
+                  </div>)}
+              </div>
+            </div>}
+          </div>
+        </div>
+      </div>
+
+      <div className="search-filters mb-4">
+        <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+          placeholder="Search students..." className="input-field flex-1" aria-label="Search students" />
+        <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}
+          className="filter-select" aria-label="Filter by payment status">
+          <option value="all">All Status</option>
+          <option value="paid">Fully Paid</option>
+          <option value="monthly_active">Monthly Active</option>
+          <option value="expired">Expired</option>
+          <option value="pending">Pending</option>
+        </select>
+        <button onClick={exportCsv} className="btn-download"><i className="fas fa-download mr-1" /> Export CSV</button>
+      </div>
+
+      <section className="table-card">
+        <div className="table-title">
+          <div className="title-left"><i className="fas fa-list text-primary" /> All Students</div>
+          <div className="title-right"><span className="text-sm text-muted">{filteredStudents.length} students</span></div>
+        </div>
+        <div className="overflow-x-auto">
+          <table>
+            <thead><tr><th>Name</th><th>Department</th><th>Status</th><th>Student ID</th><th>Action</th></tr></thead>
+            <tbody>
+              {loading ? <tr><td colSpan="5" className="text-center text-gray-400 py-4">Loading...</td></tr> :
+                error ? <tr><td colSpan="5" className="text-center text-red-500 py-4">{error}</td></tr> :
+                filteredStudents.length ? filteredStudents.map(student => {
+                  const info = STATUS[student.payment_status] || STATUS.pending;
+                  return <tr key={student.id}>
+                    <td data-label="Name" className="py-2 font-medium">{student.full_name || "—"}</td>
+                    <td data-label="Department" className="py-2">{student.department || "—"}</td>
+                    <td data-label="Status" className="py-2"><span className={"badge-status " + info.className}>{info.label}</span></td>
+                    <td data-label="Student ID" className="py-2">{student.student_id || "—"}</td>
+                    <td data-label="Action" className="py-2"><button onClick={() => openStudent(student.id)} className="btn-primary-sm"><i className="fas fa-eye mr-1" /> View</button></td>
+                  </tr>;
+                }) : <tr><td colSpan="5" className="text-center text-gray-400 py-4">No students found.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    {(selectedStudent || modalLoading || modalError) && <div className="modal-overlay active" onClick={() => { setSelectedStudent(null); setModalError(""); }}>
+      <div className="modal-box" onClick={event => event.stopPropagation()}>
+        <div className="modal-header">
+          <h2><i className="fas fa-user text-primary mr-2" /> Student Profile</h2>
+          <button className="close-btn" onClick={() => { setSelectedStudent(null); setModalError(""); }} aria-label="Close">&times;</button>
+        </div>
+        {modalLoading ? <p className="text-center text-gray-400 py-4">Loading...</p> :
+          modalError ? <p className="text-center text-red-500 py-4">{modalError}</p> :
+          selectedStudent && <>
+            {[
+              ["Full Name", selectedStudent.full_name],
+              ["Student ID", selectedStudent.student_id],
+              ["Email", selectedStudent.email],
+              ["Phone", selectedStudent.phone],
+              ["Department", selectedStudent.department],
+              ["Program", selectedStudent.program],
+              ["Level", selectedStudent.level],
+              ["Payment Status", (STATUS[selectedStudent.payment_status] || STATUS.pending).label],
+              ["Joined", formatDate(selectedStudent.created_at)],
+            ].map(([label, value]) => <div className="modal-row" key={label}><span className="label">{label}</span><span className="value">{value || "—"}</span></div>)}
+            <div className="modal-section-title"><i className="fas fa-clock mr-2" />Recent Attendance</div>
+            {attendance.length ? attendance.map((record, index) => <div className="attendance-item" key={record.session_date + "-" + index}>
+              <span className="date">{record.session_date || "—"}</span>
+              <span>{record.check_in_time || "—"}</span>
+              <span className={"status " + (record.status || "")}>{record.status ? record.status.toUpperCase() : "—"}</span>
+            </div>) : <p className="text-sm text-gray-400">No attendance records found.</p>}
+            <div className="mt-4"><button onClick={() => setSelectedStudent(null)} className="btn-secondary-sm">Close</button></div>
+          </>}
+      </div>
+    </div>}
   </>;
 }
