@@ -94,8 +94,11 @@ Other HTML files include legacy/test/alternate entry files such as `react.html`,
 - [ ] Identify files/routes that are obsolete versus still used.
 
 ### Batch 1 — Application foundation
+- [x] Introduce a shared Supabase client and connect authentication, admin route guard, student dashboard, profile, attendance, and settings to it.
+- [x] Confirm CI build passes for the authentication/admin-guard/student-attendance/student-settings integration commits.
+- [ ] Extend shared-client integration to other student/logbook pages only after verifying their existing public anon-key configuration is equivalent; do not silently replace differing key values.
 - [ ] Confirm every required URL serves the correct React entry and no legacy page unexpectedly bypasses the React app.
-- [ ] Establish shared Supabase client/configuration without exposing secrets.
+- [x] Establish shared Supabase client/configuration without exposing secrets.
 - [ ] Establish shared loading, error, notification, and access-control patterns.
 - [ ] Confirm route fallback and refresh behaviour for all existing `.html` URLs.
 
