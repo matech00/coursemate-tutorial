@@ -534,3 +534,10 @@ Commits: `521c4fe2130905ac4c96281a34ed053e598091e9` and `880df39f9f52151cbf22045
 - [ ] Confirm unsupported `source` query values. Legacy treats only `source=tutorial` as tutorial enrollment; React treats every value except `source=logbook` as tutorial enrollment. Supported links use `tutorial` and `logbook`.
 
 No credentials were exposed, accounts created, OAuth sign-ins initiated, payments, emails, or database writes performed during this source comparison.
+
+
+### Registration source normalization
+
+- [x] Normalized unsupported registration `source` query values to the standard tutorial flow; only the explicit `source=logbook` value selects logbook-only registration. This aligns the React form's validation, student flag, and post-registration destination with the two supported registration modes.
+- [ ] Confirm GitHub Actions build for AuthPages commit `56f9665e69da6f24392951f827a9de9e56b483df`.
+- [ ] Browser-test both supported registration modes after a preview is available. No account was created and no payment was initiated.
