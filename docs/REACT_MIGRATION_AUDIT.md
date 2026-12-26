@@ -310,3 +310,17 @@ Commit: b2bb7dae96736268e9890c247c5432c24a29cf9e on react-migration.
 - [ ] Browser-test tutorial-student/payment redirects, notification interactions, attendance calculations (including date-boundary streaks), mobile layout, and theme persistence.
 
 Commit: 0955dd330438d3653ff7c3d029538ae241f68c17, followed by the legacy verification-badge parity correction, on react-migration.
+
+
+### Student Profile and Student Settings — React state migration (build/browser verification pending)
+
+- [x] Student Profile now renders through JSX and React state; removed injected HTML, direct DOM mutation, and global window handlers.
+- [x] Preserved authenticated student lookup, tutorial-student/payment access redirects, student identity/contact/program details, payment-status badge, avatar display, attendance percentage/count, theme preference, responsive sidebar, and logout.
+- [x] Student Settings now renders through JSX and React state; removed injected HTML and imperative event listeners.
+- [x] Preserved department/program lookups and dependent program selection, edit/cancel/save behaviour, existing student fields and update contract, payment-status labels, avatar compression (400px maximum, JPEG), 2MB upload limit, storage bucket/path and avatar_url update, modal feedback, theme, mobile navigation, and logout.
+- [x] Kept existing Supabase tables and storage bucket; no database schema changes.
+- [ ] Confirm CI build for Student Profile commit `b3ead645b11710359bca9d0b9fe618aa610e8cb7` and Student Settings commit `f2823e00e4e1595c95879881b7f7467c2186edde`.
+- [ ] Browser-test redirects, profile data and attendance summary, department/program editing, save/cancel, avatar upload and fallback, modal feedback, theme persistence, and mobile navigation with safe test accounts. Do not upload test photos to real student accounts.
+- [ ] Review responsive and keyboard/accessibility parity before marking both screens complete.
+
+Commits: Student Profile `b3ead645b11710359bca9d0b9fe618aa610e8cb7`; Student Settings `f2823e00e4e1595c95879881b7f7467c2186edde`, both on `react-migration`. No production deployment, merge, payment, email, or schema change was performed.
