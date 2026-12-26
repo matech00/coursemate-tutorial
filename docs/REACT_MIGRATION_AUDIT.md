@@ -351,3 +351,14 @@ Commit: `465fa34876425facf28991e39d972494438729b3` on `react-migration`. No live
 - [ ] Browser-test access redirects, attendance counts/sorting/date display, QR generation and cleanup, missing student ID, theme persistence and mobile sidebar. Verify the QRCode library is loaded by the page shell before considering the QR screen complete.
 
 Commits: Attendance `f5fd171aa4341a879cba52688332759f25f4f9df`; QR `5560d7aa141d779309c4e140ffd62face353c2b2`, both on `react-migration`. No production deployment, merge, payment, or database write was performed.
+
+
+### Student ID Card — React lifecycle refinement (CI/browser verification pending)
+
+- [x] Moved QR-library mounting to a React ref and added deterministic cleanup; removed direct document ID lookup and `innerHTML` manipulation for the QR placeholder.
+- [x] Preserved the existing 120px student-ID QR payload, card front/back layout, student access redirects, ID status labels, download via html2canvas, and native file sharing where supported.
+- [x] Corrected theme lifecycle so navigating away from the ID card does not unconditionally remove the user's persisted dark theme class.
+- [ ] Verify CI for commit `2a7a0e9224d7d2fe58031b03b6aede4d54783437`.
+- [ ] Browser-test QR generation, image download, native share/fallback, avatar CORS rendering, and mobile card layout.
+
+Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No external share or download was triggered during migration.
