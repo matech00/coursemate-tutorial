@@ -134,7 +134,7 @@ Other HTML files include legacy/test/alternate entry files such as `react.html`,
 - [ ] Student management.
 - [ ] Payment management.
 - [ ] Attendance management.
-- [ ] Analytics/progress.
+- [x] Analytics/progress — rewritten as a state-driven React screen; student attendance rows are fetched in one range query and grouped client-side.
 - [ ] Announcements and notifications.
 - [ ] Flyer generation.
 - [ ] Print orders (super-admin only).
@@ -193,3 +193,15 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Review visual parity and keyboard/accessibility behaviour before marking the screen complete.
 
 **Status:** The imperative runtime has been removed from this screen, but functional/browser verification is still outstanding. Do not mark the Student Management migration complete until those checks pass.
+
+
+### Admin progress analytics — React migration
+
+- [x] Replaced the injected HTML/classic-script runtime and direct DOM mutation with React-rendered components and state.
+- [x] Preserved the existing CourseMate green theme, dark-mode preference, responsive sidebar, admin navigation, notifications, progress metrics, 30-day attendance calculation, performance donut cards, payment-status labels, and top-12 display.
+- [x] Reused the shared Supabase client; retained existing tables and fields with no database changes.
+- [x] Reduced the previous per-student attendance request loop to one date-range attendance query plus the daily count query.
+- [ ] Verify visual and data behaviour in a browser using a safe admin account.
+- [ ] Confirm CI build for commit `5698754978f1bf59607ea29e929ea35f4e9d0aad` before marking this screen build-verified.
+
+**Commit:** `5698754978f1bf59607ea29e929ea35f4e9d0aad` on `react-migration`. No changes to `main` or production deployment.
