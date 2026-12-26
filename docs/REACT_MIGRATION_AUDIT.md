@@ -383,3 +383,11 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Preserved required/optional buyer fields, NOU matric-number validation, cart item display and totals, `logbookCart`, normal-order payload fields, existing order-creation and Paystack setup contracts, payment verification endpoint, pending-payment retry storage, and confirmation redirect.
 - [x] Kept payment initiation behind explicit form submission; no order was created and no payment was initiated during this migration.
 - [ ] Build/CI verification and browser testing remain outstanding, including Paystack test-mode callback/close/retry paths and form validation.
+
+
+### Logbook Quick Buy — React state migration (verification pending)
+
+- [x] Replaced injected HTML and imperative DOM queries/listeners with JSX, controlled buyer/seller fields, and React state.
+- [x] Preserved selected-book session storage, GET seller lookup contract, instant-order payload, Paystack metadata/reference format, existing `/api/send-email` confirmation contract, receipt storage shape, and pending-payment retry path.
+- [x] Kept order creation/payment confirmation behind explicit form submission or retry; no order, payment, or email was triggered during migration.
+- [ ] Build/CI and browser verification remain outstanding for seller loading, selection, Paystack callback/close, retry, and receipt handoff.
