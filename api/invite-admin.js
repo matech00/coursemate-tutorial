@@ -1,23 +1,29 @@
 const { createClient } = require('@supabase/supabase-js');
 
 const APP_ORIGIN = 'https://coursemate-tutorial.vercel.app';
+const validEmail = value => typeof value === 'string' &&
+  value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', APP_ORIGIN);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Vary', 'Origin');
 
+  if (req.headers.origin && req.headers.origin !== APP_ORIGIN) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const authorization = req.headers.authorization || '';
-  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Authentication required' });
+  const authorization = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!authorization) return res.status(401).json({ error: 'Authentication required' });
 
   const { email, full_name } = req.body || {};
-  if (typeof email !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim()) ||
-      typeof full_name !== 'string' || !full_name.trim()) {
-    return res.status(400).json({ error: 'A valid email and full name are required' });
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const normalizedName = typeof full_name === 'string' ? full_name.trim() : '';
+  if (!validEmail(normalizedEmail) || !normalizedName || normalizedName.length > 120) {
+    return res.status(400).json({ error: 'A valid email and full name (up to 120 characters) are required' });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -32,7 +38,7 @@ module.exports = async function handler(req, res) {
   });
 
   try {
-    const { data: authData, error: authError } = await adminClient.auth.getUser(token);
+    const { data: authData, error: authError } = await adminClient.auth.getUser(authorization[1]);
     if (authError || !authData?.user) {
       return res.status(401).json({ error: 'Invalid or expired session' });
     }
@@ -48,7 +54,6 @@ module.exports = async function handler(req, res) {
       return res.status(403).json({ error: 'Super admin permission required' });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
     const { data: existingAdmin, error: existingError } = await adminClient
       .from('admins')
       .select('id')
@@ -59,7 +64,7 @@ module.exports = async function handler(req, res) {
 
     const { data: invitation, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
       normalizedEmail,
-      { data: { full_name: full_name.trim() }, redirectTo: APP_ORIGIN + '/login.html' }
+      { data: { full_name: normalizedName }, redirectTo: APP_ORIGIN + '/login.html' }
     );
     if (inviteError) {
       console.error('Admin invitation failed:', inviteError.message);
@@ -80,7 +85,7 @@ module.exports = async function handler(req, res) {
     const { error: insertError } = await adminClient.from('admins').insert({
       user_id: invitedUser.id,
       email: normalizedEmail,
-      full_name: full_name.trim(),
+      full_name: normalizedName,
       role: 'admin'
     });
     if (insertError) {
