@@ -1,0 +1,148 @@
+# CourseMate React Migration — Audit & Controlled Work Plan
+
+**Branch:** `react-migration`  
+**Audit baseline:** `8d2d3d4b4ffe9b0e1fc03557e0fe60dbff744bc4`  
+**Production branch:** `main` (must remain untouched)  
+**Production URL:** https://coursemate-tutorial.vercel.app/
+
+## Migration rules
+
+- Keep all migration work on `react-migration`.
+- Preserve the current production application, its URLs, navigation, design, user journeys, and backend contracts until the React replacement is complete and approved.
+- Do not merge, deploy to production, or change the production URL without the owner's explicit approval.
+- Do not change database schemas or existing records without explicit approval.
+- Do not initiate real payments, send real emails, or perform destructive actions during tests.
+- Migrate in small, reviewable batches. Build and verify each batch before starting the next.
+- A successful Vite build is not proof that a workflow works end-to-end.
+
+## Baseline verification
+
+- [x] Confirmed both `main` and `react-migration` branches exist.
+- [x] Confirmed the React branch head is `8d2d3d4b4ffe9b0e1fc03557e0fe60dbff744bc4`.
+- [x] Confirmed latest GitHub Actions build for that commit completed successfully (run `51971844552`).
+- [x] Confirmed React/Vite dependencies and multi-page build configuration.
+- [ ] Run full end-to-end workflow tests (not yet completed).
+- [ ] Verify every page against the existing production behaviour.
+- [ ] Verify responsive layouts and visual consistency across all screens.
+
+## Initial application inventory
+
+### Public and authentication
+- Landing page: `/`
+- Login: `/login.html`
+- Registration: `/register.html`
+- Forgot password: `/forgot-password.html`
+- Reset password: `/reset-password.html`
+- Google OAuth return: `/google-success.html`
+- Complete profile: `/complete-profile.html`
+- Payment/enrolment: `/payment.html`
+- Admin redirect: `/admin-redirect.html`
+
+### Tutorial student
+- Dashboard: `/student/dashboard.html`
+- Profile: `/student/profile.html`
+- Attendance: `/student/attendance.html`
+- Settings: `/student/settings.html`
+- Payments: `/student/payments.html`
+- QR code: `/student/qr.html`
+- ID card: `/student/id-card.html`
+
+### Logbook buyer
+- Shop: `/student/logbook/shop.html`
+- Cart: `/student/logbook/cart.html`
+- Checkout: `/student/logbook/checkout.html`
+- Confirmation: `/student/logbook/confirmation.html`
+- My orders: `/student/logbook/my-orders.html`
+- Quick Buy: `/student/logbook/quick-buy.html`
+- Receipt: `/student/logbook/receipt.html`
+
+### Admin and Instant Seller
+- Admin dashboard: `/admin/dashboard.html`
+- Students: `/admin/students.html`
+- Payments: `/admin/payments.html`
+- Attendance: `/admin/attendance.html`
+- Analytics/progress: `/admin/analytics.html`
+- Announcements: `/admin/announcements.html`
+- Flyer: `/admin/flyer.html`
+- Print orders (super-admin): `/admin/print-orders.html`
+- Admin settings: `/admin/settings.html`
+- Super-admin settings: `/admin/super-settings.html`
+- Instant Seller dashboard: `/admin/seller-dashboard.html`
+
+Other HTML files include legacy/test/alternate entry files such as `react.html`, `student/dashboard-legacy.html`, and `test-pdf.html`; these need an explicit keep/retire decision after checking references and behaviour.
+
+## Important audit findings
+
+1. The current route map registers the main public, student, logbook, admin, and seller pages in `src/App.jsx`.
+2. The current app is mounted inside `BrowserRouter`, but `src/App.jsx` currently selects pages using `window.location.pathname` rather than React Router route definitions. Existing `.html` URLs must remain valid during any routing refactor.
+3. The source audit found 21 route components using `dangerouslySetInnerHTML`; many also use direct `innerHTML` writes and document-level DOM queries/handlers. Several admin screens are compressed into very long source lines. These components compile, but they are not yet fully idiomatic, state-driven React implementations. Their event wiring, cleanup, loading/error states, and behaviour need careful functional verification and gradual refactoring.
+4. The payment page, student dashboard/profile/settings, multiple logbook screens, and most admin screens need special attention because of their legacy-markup/imperative-DOM patterns.
+5. The role model must continue to distinguish tutorial students, logbook buyers, admins, super admins, and Instant Sellers. An Instructor permission/workflow was not identified in the reviewed React route map; do not invent or add a database role without approval.
+6. The repository tree contains a tracked `coursemate-backend/.env` path and a large tracked `coursemate-backend/node_modules/` tree. The environment file was deliberately not opened. Confirm whether it contains live credentials; if it does, rotate affected credentials and plan a safe history-aware cleanup. A `.gitignore` entry does not remove a file already tracked by Git. Do not print or copy secret values into this document.
+7. Existing backend/API files remain part of the application contract. Avoid schema changes and test payment/email flows only with safe mocks or non-delivering test modes.
+
+## Controlled migration batches
+
+### Batch 0 — Baseline and inventory
+- [x] Record branch, commit, routes, API surface, and latest CI status.
+- [ ] Compare every production HTML page and legacy script against its React counterpart.
+- [ ] Build a feature-by-feature acceptance checklist from the legacy implementation.
+- [ ] Record role permissions and redirects for each route.
+- [ ] Identify files/routes that are obsolete versus still used.
+
+### Batch 1 — Application foundation
+- [ ] Confirm every required URL serves the correct React entry and no legacy page unexpectedly bypasses the React app.
+- [ ] Establish shared Supabase client/configuration without exposing secrets.
+- [ ] Establish shared loading, error, notification, and access-control patterns.
+- [ ] Confirm route fallback and refresh behaviour for all existing `.html` URLs.
+
+### Batch 2 — Authentication and account lifecycle
+- [ ] Normal email/password registration and login.
+- [ ] Google OAuth and Google-only profile completion.
+- [ ] Forgot/reset password.
+- [ ] Session refresh, sign-out, and redirect preservation.
+- [ ] Distinguish tutorial student, logbook-only buyer, admin, super admin, and Instant Seller.
+
+### Batch 3 — Tutorial student experience
+- [ ] Dashboard and metrics.
+- [ ] Profile and profile completion.
+- [ ] Attendance.
+- [ ] Payment history.
+- [ ] QR code and ID card.
+- [ ] Settings and notifications.
+- [ ] Enforce paid/active tutorial access without blocking logbook-only accounts from their own order journeys.
+
+### Batch 4 — Logbook buyer experience
+- [ ] Shop/catalogue and product selection.
+- [ ] Cart persistence and totals.
+- [ ] Checkout and order creation.
+- [ ] Payment verification and idempotent confirmation.
+- [ ] My Orders, Quick Buy, receipt, and order lookup.
+- [ ] Keep guest buyers supported; a buyer may later enrol as a tutorial student.
+
+### Batch 5 — Admin and Instant Seller experience
+- [ ] Admin dashboard and shared navigation.
+- [ ] Student management.
+- [ ] Payment management.
+- [ ] Attendance management.
+- [ ] Analytics/progress.
+- [ ] Announcements and notifications.
+- [ ] Flyer generation.
+- [ ] Print orders (super-admin only).
+- [ ] Admin settings and super-admin settings.
+- [ ] Instant Seller dashboard and seller handover.
+- [ ] Confirm server-side authorization/RLS remains the security boundary.
+
+### Batch 6 — Quality and release readiness
+- [ ] Functional regression tests for all routes and role combinations.
+- [ ] Payment tests using safe test-mode/mocks only.
+- [ ] Email tests that do not deliver to real recipients.
+- [ ] Mobile/tablet/desktop visual consistency review.
+- [ ] Accessibility, form validation, empty/error/loading states.
+- [ ] Build and lint/type checks where available; add automated tests for critical flows.
+- [ ] Security review of API authorization, public endpoints, and tracked files.
+- [ ] Owner review and explicit approval before any merge or production deployment.
+
+## Working method
+
+For each batch: inspect the legacy behaviour, implement a limited related set of changes, run the build, inspect the diff, test the affected flows safely, fix discovered issues, and only then mark the batch complete. Keep a short record of commits, checks, known gaps, and next tasks here.
