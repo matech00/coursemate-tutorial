@@ -644,3 +644,21 @@ The live database inspection was read-only. No SQL migration, DDL, DML, policy, 
 - [ ] Keep controlled Paystack test-mode end-to-end verification outstanding; no payment was initiated as part of this source/database review.
 
 No API request was sent to the payment endpoint and no payment, student record or payment history was changed.
+
+
+
+### Attendance summary and deployed Edge Function security review — 27 December 2026
+
+- [x] Inspected the live `public.send_attendance_summary()` definition and grants. It is SECURITY DEFINER with an empty search path and EXECUTE granted only to `service_role` and the database owner; anon/authenticated cannot invoke it directly.
+- [x] Confirmed no database trigger references this routine. The live `pg_extension` inventory does not include `pg_cron`, and no cron schema/catalog is exposed in this project. This does not rule out an external scheduler or a manual service-role caller; the active caller remains unconfirmed.
+- [x] Confirmed the routine inserts admin notifications, then calls the deployed `send-admin-summary` Edge Function through `net.http_post` with only a Content-Type header and no Authorization bearer token.
+- [x] Inspected the deployed `send-admin-summary` Edge Function: it is ACTIVE with JWT verification enabled, but the handler itself does not check the caller's Admin/Super Admin role. It accepts caller-supplied recipient, subject and message, then forwards the email request to an external mail relay. Because the SQL routine sends no JWT, its current outbound request cannot satisfy the Edge Function's JWT gate and is expected to be rejected. A valid user JWT would satisfy the gateway but is not sufficient authorization for an email-sending operation.
+- [x] Inspected the deployed `send-attendance-notification` Edge Function: it is ACTIVE with JWT verification enabled, but contains no Admin/Super Admin authorization check. It accepts a caller-supplied session date, reads active students and attendance, inserts absence/admin notifications, and sends bulk attendance emails. JWT verification alone does not restrict this operation to administrators.
+- [x] Confirmed the repository's `supabase/functions/send-attendance-notification/index.ts` is empty, so the deployed implementation is not represented by maintained source in this branch. The `send-admin-summary` deployed implementation also was not found at the expected checked-in function path.
+- [x] Reviewed the Vercel `api/send-notifications.js` handler separately: it verifies the bearer token with Supabase Auth, checks the corresponding `admins.role` is `admin` or `super_admin`, validates the session date, and caps the batch size. This is a stronger authorization path than the deployed Edge Function.
+- [ ] Before release, decide on one maintained attendance-notification delivery path. Prefer the existing server-side Admin-authorized API or a maintained Edge Function with explicit Admin/Super Admin role validation and a narrowly scoped service-role client. Do not simply add a service-role JWT to the SQL request or make the Edge Function public.
+- [ ] If retaining the SQL summary routine, replace its unauthenticated outbound call with an approved authenticated delivery design, or disable the email portion through a reviewed and approved database change. Confirm whether an external scheduler or manual caller exists before changing or disabling the routine.
+- [ ] Reconcile deployed Edge Function code with version-controlled source, then deploy only after reviewing authorization, request validation, recipient restrictions, rate limiting, and notification idempotency.
+- [ ] Do not invoke either Edge Function or the summary routine during audit/testing. No emails, notifications, or live database changes were made in this review.
+
+This review was read-only. No Edge Function was deployed or changed, no SQL migration was applied, and no attendance summary, email, notification, or scheduler job was executed.
