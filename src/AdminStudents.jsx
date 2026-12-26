@@ -571,7 +571,7 @@ export default function AdminStudents() {
 
         const [studentResult, notificationResult] = await Promise.all([
           supabase.from("students")
-            .select("id, full_name, email, department, payment_status, student_id")
+            .select("id, full_name, email, phone, department, program, level, payment_status, student_id, created_at")
             .order("full_name"),
           supabase.from("notifications")
             .select("*").eq("user_id", user.id)
@@ -644,12 +644,15 @@ export default function AdminStudents() {
   }
 
   function exportCsv() {
-    if (!filteredStudents.length) {
+    const exportStudents = students.filter(student =>
+      statusFilter === "all" || student.payment_status === statusFilter
+    );
+    if (!exportStudents.length) {
       window.alert("No students to export.");
       return;
     }
     const headers = ["Name", "Email", "Phone", "Department", "Program", "Level", "Student ID", "Payment Status", "Joined"];
-    const rows = filteredStudents.map(student => [
+    const rows = exportStudents.map(student => [
       student.full_name, student.email, student.phone, student.department,
       student.program, student.level, student.student_id, student.payment_status,
       formatDate(student.created_at),
@@ -781,9 +784,17 @@ export default function AdminStudents() {
               ["Department", selectedStudent.department],
               ["Program", selectedStudent.program],
               ["Level", selectedStudent.level],
-              ["Payment Status", (STATUS[selectedStudent.payment_status] || STATUS.pending).label],
+              ["Payment Status", selectedStudent.payment_status],
               ["Joined", formatDate(selectedStudent.created_at)],
-            ].map(([label, value]) => <div className="modal-row" key={label}><span className="label">{label}</span><span className="value">{value || "—"}</span></div>)}
+            ].map(([label, value]) => {
+              const status = label === "Payment Status" ? (STATUS[value] || STATUS.pending) : null;
+              return <div className="modal-row" key={label}>
+                <span className="label">{label}</span>
+                <span className="value">{status
+                  ? <span className={"badge-status " + status.className}>{status.label}</span>
+                  : (value || "—")}</span>
+              </div>;
+            })}
             <div className="modal-section-title"><i className="fas fa-clock mr-2" />Recent Attendance</div>
             {attendance.length ? attendance.map((record, index) => <div className="attendance-item" key={record.session_date + "-" + index}>
               <span className="date">{record.session_date || "—"}</span>
