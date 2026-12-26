@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 
 const pageStyles = String.raw`
@@ -80,10 +80,10 @@ export default function StudentIDCard() {
   const [error, setError] = useState("");
   const [dark, setDark] = useState(() => localStorage.getItem("theme") === "dark");
   const [menuOpen, setMenuOpen] = useState(false);
+  const qrRef = useRef(null);
 
   useEffect(() => {
     document.body.classList.toggle("dark", dark);
-    return () => document.body.classList.remove("dark");
   }, [dark]);
 
   useEffect(() => {
@@ -119,16 +119,15 @@ export default function StudentIDCard() {
   const statusLabel = ({ paid: "Fully Paid", monthly_active: "Monthly Active", expired: "Expired", pending: "Pending" })[status] || "Pending";
 
   useEffect(() => {
-    if (!student?.student_id || !window.QRCode) return;
-    const target = document.getElementById("qr-placeholder");
-    if (!target) return;
-    target.innerHTML = "";
+    const target = qrRef.current;
+    if (!student?.student_id || !target || !window.QRCode) return;
+    target.replaceChildren();
     new window.QRCode(target, {
       text: student.student_id, width: 120, height: 120,
       colorDark: "#008751", colorLight: "#ffffff",
       correctLevel: window.QRCode.CorrectLevel.H
     });
-    return () => { if (target) target.innerHTML = ""; };
+    return () => target.replaceChildren();
   }, [student]);
 
   const captureCard = async () => {
@@ -213,7 +212,7 @@ export default function StudentIDCard() {
           <div className="id-card back-card">
             <div className="flex-center" style={{justifyContent:"space-between"}}><div className="brand">Course<span>Mate</span></div><span className="id-badge">ID</span></div>
             <div className="label-top" style={{marginTop:"0.5rem"}}>BACK</div>
-            <div className="qr-box"><div id="qr-placeholder">{student.student_id ? <span className="text-muted" style={{fontSize:"0.8rem"}}>Loading...</span> : <span style={{fontSize:"0.8rem",color:"#94a3b8"}}>No ID assigned</span>}</div></div>
+            <div className="qr-box"><div ref={qrRef} id="qr-placeholder">{student.student_id ? <span className="text-muted" style={{fontSize:"0.8rem"}}>Loading...</span> : <span style={{fontSize:"0.8rem",color:"#94a3b8"}}>No ID assigned</span>}</div></div>
             <div className="scan-text">SCAN TO VERIFY IDENTITY</div>
             <div className="back-name">{student.full_name || "Student"}</div>
             <div className="back-id">{student.student_id || "—"}</div>
