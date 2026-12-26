@@ -710,3 +710,17 @@ This was a metadata and source review only. No application rows, storage objects
 - [ ] CORS origin allowlists are present on browser-facing handlers, but are not treated as authentication or abuse protection. Server-side bearer-token and role validation remain the authorization boundary.
 
 This source review made no API calls to the deployed application and performed no user, payment, order, email, notification, or database mutations.
+
+
+### Repository hygiene and legacy backend proxy review — 27 December 2026
+
+- [x] Scanned the complete Git tree (1,684 paths). Found `coursemate-backend/.env` tracked on both `main` and `react-migration`, despite the root ignore rule. Its current tracked contents contain only the Supabase project URL and public anon key; no service-role key or private credential was found in that file. Values were not displayed or copied.
+- [x] Confirmed the same 786 `node_modules/` paths are tracked on both branches. This inflates Git history and source checkout size; root `.gitignore` already excludes `node_modules/`, but that does not untrack existing entries.
+- [x] Inspected `coursemate-backend/server.js`. It is a standalone legacy Express proxy with unrestricted CORS, no caller authentication, and a POST route that forwards a request to the deployed attendance Edge Function using the public anon key as bearer token. The Edge Function has JWT verification enabled but does not independently authorize Admin/Super Admin callers. If this Express server is exposed, it can provide an unauthenticated path to trigger the bulk attendance notification routine.
+- [x] The active Vercel root application has a separate `api/send-notifications.js` endpoint that validates a user JWT and Admin/Super Admin role. The nested Express server is not the current Vercel API route.
+- [ ] Confirm whether `coursemate-backend` is still used or deployed anywhere. If retired, remove/decommission the proxy through a separate reviewed change; if retained, require user bearer-token verification plus Admin/Super Admin role checks and replace the downstream Edge Function authorization design. Do not deploy the current proxy.
+- [ ] Remove the tracked `coursemate-backend/.env` from version control after confirming the nested backend's runtime configuration and ensuring it can load the same public values from environment settings. Since the file currently contains only public project configuration, no secret rotation is indicated by this finding alone.
+- [ ] Remove tracked `node_modules/` from the repository in a dedicated hygiene change after confirming the lockfile/package install path. Preserve the current production branch until the React migration and user-approved release.
+- [ ] Run a complete secret scan (including Git history) before release. This inventory only checks current tracked paths and selected configuration; it does not prove no credentials were ever committed in past history.
+
+No tracked files were deleted, no backend was deployed, no credentials were printed, and no production branch changes were made in this review.
