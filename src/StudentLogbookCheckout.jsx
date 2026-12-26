@@ -1,110 +1,44 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-const CART_KEY = "logbookCart";
-const readCart = () => {
-  try { const value = JSON.parse(localStorage.getItem(CART_KEY) || "[]"); return Array.isArray(value) ? value : []; }
-  catch { return []; }
-};
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CART_KEY="logbookCart";
+const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value:[];}catch{return[];}};
+const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
 
-export default function StudentLogbookCheckout() {
-  useEffect(() => {
-    const $ = id => document.getElementById(id);
-    const items = readCart();
-    const total = items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
-    const itemsContent = $("itemsContent");
-    const payBtn = $("payBtn");
-    const statusDiv = $("paymentStatus");
-    const toast = (message, type = "info") => {
-      const container = $("toastContainer");
-      const node = document.createElement("div");
-      node.className = "toast " + type;
-      const icons = {success:"fa-check-circle",error:"fa-exclamation-circle",warning:"fa-exclamation-triangle",info:"fa-info-circle"};
-      const icon = document.createElement("i"); icon.className = "fas " + (icons[type] || icons.info); icon.style.color = "var(--primary)";
-      const text = document.createElement("span"); text.style.flex = "1"; text.textContent = message;
-      const close = document.createElement("button"); close.className = "toast-close"; close.textContent = "×"; close.addEventListener("click", () => node.remove());
-      node.append(icon,text,close); container.appendChild(node); window.setTimeout(() => node.remove(),5000);
-    };
-    const clearCart = () => localStorage.removeItem(CART_KEY);
-    const setButton = (label, disabled) => { payBtn.disabled = disabled; payBtn.innerHTML = label; };
-    const nav = $("navLinks");
-    const isTutorialStudent = localStorage.getItem("isTutorialStudent") === "true";
-    const adminEmail = localStorage.getItem("adminEmail");
-    let navHtml = "";
-    if (adminEmail) navHtml = '<a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> Admin</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-    else if (isTutorialStudent) navHtml = '<a href="../../student/dashboard.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a><a href="cart.html"><i class="fas fa-shopping-cart"></i> Cart</a><a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>';
-    else navHtml = '<a href="../../index.html"><i class="fas fa-home"></i> Home</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a><a href="cart.html"><i class="fas fa-shopping-cart"></i> Cart</a><a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>' + (window.innerWidth >= 640 ? '<a href="../../login.html"><i class="fas fa-sign-in-alt"></i> Login</a>' : "");
-    nav.innerHTML = navHtml;
-    if (!items.length) {
-      itemsContent.innerHTML = '<p style="color:var(--muted);font-size:.9rem;">Your cart is empty.</p>';
-      const redirect = window.setTimeout(() => { window.location.href = "shop.html"; }, 2000);
-      return () => { window.clearTimeout(redirect); };
-    }
-    itemsContent.innerHTML = items.map(item => '<div class="checkout-item"><div class="info"><span class="code">'+escapeHtml(item.code)+'</span><span class="name">'+escapeHtml(item.name)+'</span></div><span class="price">₦'+(Number(item.price)||0).toLocaleString()+'</span></div>').join("") +
-      '<div class="total-row"><span class="label">Total ('+items.length+' '+(items.length===1?"item":"items")+')</span><span class="value">₦'+total.toLocaleString()+'</span></div>';
-
-    const form = $("checkoutForm");
-    const handleSubmit = async event => {
-      event.preventDefault();
-      const pendingRaw = sessionStorage.getItem("pendingLogbookPayment");
-      if (pendingRaw) {
-        try {
-          const pending = JSON.parse(pendingRaw);
-          setButton('<div class="loader"></div> Confirming payment...',true);
-          const response = await fetch(window.location.origin + "/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:pending.order.order_number,reference:pending.reference})});
-          const result = await response.json();
-          if (!response.ok || !result.success) throw new Error(result.error || "Confirmation is still pending.");
-          const order = pending.order;
-          sessionStorage.removeItem("pendingLogbookPayment");
-          sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending.itemsCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));
-          localStorage.setItem("studentEmail",order.email); localStorage.setItem("studentName",order.student_name); clearCart();
-          window.location.href = "confirmation.html";
-        } catch (error) {
-          console.error("Payment retry failed:",error); toast("Confirmation is still pending. Do not pay again. Keep your payment reference.","error");
-          setButton('<i class="fas fa-credit-card"></i> Retry Confirmation',false); statusDiv.classList.add("hidden");
-        }
-        return;
-      }
-      if (!items.length) { toast("Your cart is empty.","error"); return; }
-      const value = id => $(id).value.trim();
-      const studentName=value("studentName"), matricNumber=value("matricNumber").toUpperCase(), email=value("email"), phone=value("phone"), department=value("department"), programme=value("programme"), level=value("level"), group=value("group"), studyCentre=value("studyCentre");
-      if (!studentName || !matricNumber || !email || !phone || !programme || !level) { toast("Please fill in all required fields.","error"); return; }
-      if (!/^NOU\\d{9}$/.test(matricNumber)) { toast("Invalid Matric Number. Format: NOU + 9 digits (e.g., NOU123456789).","error"); return; }
-      if (!window.PaystackPop) { toast("Payment service is unavailable. Please refresh and try again.","error"); return; }
-      setButton('<div class="loader"></div> Processing...',true); statusDiv.classList.remove("hidden");
-      try {
-        const response = await fetch(window.location.origin + "/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:studentName,matric_number:matricNumber,email,phone,department,programme,level,student_group:group,study_centre:studyCentre,logbook_codes:items.map(item=>item.code)})});
-        const payload = await response.json();
-        if (!response.ok || !payload.order) throw new Error(payload.error || "Could not create order.");
-        const order = payload.order;
-        const reference = "LOG-" + Date.now() + "-" + Math.floor(Math.random()*1000000);
-        const handler = window.PaystackPop.setup({key:"pk_test_bab718f93005134c2437a6f9fe83f3f8db6d966a",email:order.email,amount:Number(order.amount)*100,currency:"NGN",ref:reference,metadata:{custom_fields:[{display_name:"Order Number",variable_name:"order_number",value:order.order_number},{display_name:"Items",variable_name:"items",value:order.logbook_code}]},
-          callback: async payment => {
-            try {
-              const verifyResponse = await fetch(window.location.origin + "/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:order.order_number,reference:payment.reference})});
-              const verified = await verifyResponse.json();
-              if (!verifyResponse.ok || !verified.success) throw new Error(verified.error || "Payment verification is pending.");
-              sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:items.length,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));
-              localStorage.setItem("studentEmail",order.email); localStorage.setItem("studentName",order.student_name); clearCart(); window.location.href="confirmation.html";
-            } catch (error) {
-              console.error("Payment confirmation error:",error);
-              sessionStorage.setItem("pendingLogbookPayment",JSON.stringify({order,reference:payment.reference,itemsCount:items.length}));
-              toast("Payment was received but confirmation is pending. Do not pay again; use Retry Confirmation.","error");
-              setButton('<i class="fas fa-credit-card"></i> Retry Confirmation',false); statusDiv.classList.add("hidden");
-            }
-          },
-          onClose: () => { toast("Payment cancelled. Your pending order has not been paid.","warning"); setButton('<i class="fas fa-credit-card"></i> Pay Now',false); statusDiv.classList.add("hidden"); }
-        });
-        handler.openIframe();
-      } catch (error) {
-        console.error("Order creation error:",error); toast("Failed to create order: " + (error.message || "Unknown error"),"error");
-        setButton('<i class="fas fa-credit-card"></i> Pay Now',false); statusDiv.classList.add("hidden");
-      }
-    };
-    form.addEventListener("submit",handleSubmit);
-    return () => { form.removeEventListener("submit",handleSubmit); };
-  }, []);
-
+export default function StudentLogbookCheckout(){
+  const [items,setItems]=useState(readCart);
+  const [form,setForm]=useState({studentName:"",matricNumber:"",email:"",phone:"",programme:"",level:"",group:"",department:"",studyCentre:""});
+  const [busy,setBusy]=useState(false);
+  const [toast,setToast]=useState(null);
+  const [pending,setPending]=useState(()=>{try{return JSON.parse(sessionStorage.getItem("pendingLogbookPayment")||"null");}catch{return null;}});
+  useEffect(()=>{if(!toast)return;const t=window.setTimeout(()=>setToast(null),5000);return()=>window.clearTimeout(t);},[toast]);
+  const update=(key,value)=>setForm(old=>({...old,[key]:value}));
+  const total=items.reduce((sum,item)=>sum+(Number(item.price)||0),0);
+  const isStudent=localStorage.getItem("isTutorialStudent")==="true";
+  const isAdmin=Boolean(localStorage.getItem("adminEmail"));
+  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
+  const complete=order=>{sessionStorage.removeItem("pendingLogbookPayment");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending?.itemsCount||items.length,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.setItem("studentEmail",order.email);localStorage.setItem("studentName",order.student_name);localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";};
+  const retry=async()=>{if(!pending)return;setBusy(true);try{const response=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:pending.order.order_number,reference:pending.reference})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Confirmation is still pending.");complete(pending.order);}catch(error){console.error("Payment retry failed:",error);setToast({message:"Confirmation is still pending. Do not pay again. Keep your payment reference.",type:"error"});}finally{setBusy(false);}};
+  const submit=async event=>{
+    event.preventDefault();
+    if(pending){await retry();return;}
+    if(!items.length){setToast({message:"Your cart is empty.",type:"error"});return;}
+    const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
+    if(!values.studentName||!values.matricNumber||!values.email||!values.phone||!values.programme||!values.level){setToast({message:"Please fill in all required fields.",type:"error"});return;}
+    if(!/^NOU\d{9}$/.test(values.matricNumber)){setToast({message:"Invalid Matric Number. Format: NOU + 9 digits (e.g., NOU123456789).",type:"error"});return;}
+    if(!window.PaystackPop){setToast({message:"Payment service is unavailable. Please refresh and try again.",type:"error"});return;}
+    setBusy(true);
+    try{
+      const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:values.studentName,matric_number:values.matricNumber,email:values.email,phone:values.phone,department:values.department,programme:values.programme,level:values.level,student_group:values.group,study_centre:values.studyCentre,logbook_codes:items.map(item=>item.code)})});
+      const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Could not create order.");
+      const order=payload.order,reference="LOG-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
+      const handler=window.PaystackPop.setup({key:"pk_test_bab718f93005134c2437a6f9fe83f3f8db6d966a",email:order.email,amount:Number(order.amount)*100,currency:"NGN",ref:reference,metadata:{custom_fields:[{display_name:"Order Number",variable_name:"order_number",value:order.order_number},{display_name:"Items",variable_name:"items",value:order.logbook_code}]},callback:async payment=>{
+        try{const vr=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:order.order_number,reference:payment.reference})});const verified=await vr.json();if(!vr.ok||!verified.success)throw new Error(verified.error||"Payment verification is pending.");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:items.length,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.setItem("studentEmail",order.email);localStorage.setItem("studentName",order.student_name);localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";}
+        catch(error){console.error("Payment confirmation error:",error);const saved={order,reference:payment.reference,itemsCount:items.length};sessionStorage.setItem("pendingLogbookPayment",JSON.stringify(saved));setPending(saved);setToast({message:"Payment was received but confirmation is still pending. Do not pay again; use Retry Confirmation.",type:"error"});}
+        finally{setBusy(false);}
+      },onClose:()=>{setBusy(false);setToast({message:"Payment cancelled. Your pending order has not been paid.",type:"warning"});}});
+      handler.openIframe();
+    }catch(error){console.error("Order creation error:",error);setToast({message:"Failed to create order: "+(error.message||"Unknown error"),type:"error"});setBusy(false);}
+  };
   return <div className="logbook-checkout-page"><style>{String.raw`
         :root {
             --bg: #f9fafb; --card: #ffffff; --text: #111827;
@@ -193,75 +127,27 @@ export default function StudentLogbookCheckout() {
             .container { padding: 1rem; }
             .checkout-card { padding: 1.25rem; }
         }
-    `}</style><div dangerouslySetInnerHTML={{__html:`
-
-    <nav class="navbar">
-        <a href="../../index.html" class="brand">Course<span>Mate</span></a>
-        <div class="nav-links" id="navLinks"></div>
-    </nav>
-
-    <div id="toastContainer" class="toast-container"></div>
-
-    <div class="container">
-        <div class="checkout-card">
-            <div class="title"><i class="fas fa-credit-card" style="color: var(--primary);"></i> Checkout</div>
-
-            <!-- Cart items list -->
-            <div id="itemsList" class="items-list">
-                <div class="items-title">Your Items</div>
-                <div id="itemsContent"><p style="color: var(--muted); font-size: 0.9rem;">Loading...</p></div>
-            </div>
-
-            <form id="checkoutForm">
-                <div class="form-group">
-                    <label for="studentName">Full Name <span style="color: #dc2626;">*</span></label>
-                    <input type="text" id="studentName" placeholder="Enter your full name" required />
-                </div>
-                <div class="form-group">
-                    <label for="matricNumber">Matric Number <span style="color: #dc2626;">*</span></label>
-                    <input type="text" id="matricNumber" placeholder="e.g., NOU123456789" required />
-                </div>
-                <div class="form-group">
-                    <label for="email">Email Address <span style="color: #dc2626;">*</span></label>
-                    <input type="email" id="email" placeholder="you@example.com" required />
-                </div>
-                <div class="form-group">
-                    <label for="phone">Phone Number <span style="color: #dc2626;">*</span></label>
-                    <input type="tel" id="phone" placeholder="080 123 4567" required />
-                </div>
-                <div class="form-group">
-                    <label for="programme">Programme (Degree) <span style="color: #dc2626;">*</span></label>
-                    <input type="text" id="programme" placeholder="e.g., Information Technology" required />
-                </div>
-                <div class="form-group">
-                    <label for="level">Level <span style="color: #dc2626;">*</span></label>
-                    <input type="text" id="level" placeholder="e.g., 100 Level" required />
-                </div>
-                <div class="form-group">
-                    <label for="group">Group (optional)</label>
-                    <input type="text" id="group" placeholder="e.g., Group A" />
-                </div>
-                <div class="form-group">
-                    <label for="department">Department (optional)</label>
-                    <input type="text" id="department" placeholder="e.g., Computer Science" />
-                </div>
-                <div class="form-group">
-                    <label for="studyCentre">Study Centre (optional)</label>
-                    <input type="text" id="studyCentre" placeholder="e.g., Ikorodu Study Centre" />
-                </div>
-
-                <button type="submit" id="payBtn" class="btn btn-primary">
-                    <i class="fas fa-credit-card"></i> Pay Now
-                </button>
-            </form>
-
-            <div id="paymentStatus" class="hidden" style="text-align: center; margin-top: 1rem;">
-                <div class="loader" style="border-top-color: var(--primary);"></div>
-                <p style="color: var(--muted); margin-top: 0.5rem;">Processing payment...</p>
-            </div>
-        </div>
-    </div>
-
-    
-`}} /></div>;
+    `}</style>
+    <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="shop.html"><i className="fas fa-book"/> Shop</a></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a></>}{(isAdmin||isStudent)&&<button type="button" className="nav-action" onClick={logout}>Logout</button>}</div></nav>
+    {toast&&<div className="toast-container"><div className={"toast "+toast.type}><i className="fas fa-exclamation-circle"/><span style={{flex:1}}>{toast.message}</span><button type="button" className="toast-close" onClick={()=>setToast(null)}>×</button></div></div>}
+    <div className="container"><div className="checkout-card"><div className="title"><i className="fas fa-credit-card" style={{color:"var(--primary)"}}/> Checkout</div>
+      <div className="items-list"><div className="items-title">Your Items</div>{items.length? <>{items.map(item=><div className="checkout-item" key={item.code}><div className="info"><span className="code">{item.code}</span><span className="name">{item.name}</span></div><span className="price">{money(item.price)}</span></div>)}<div className="total-row"><span className="label">Total ({items.length} {items.length===1?"item":"items"})</span><span className="value">{money(total)}</span></div></>:<p style={{color:"var(--muted)",fontSize:".9rem"}}>Your cart is empty.</p>}</div>
+      {pending&&<p role="status" style={{color:"#92400e",fontSize:".9rem"}}>A payment confirmation is pending. Do not pay again; retry confirmation below.</p>}
+      <form onSubmit={submit}>
+        {[
+          ["studentName","Full Name","Enter your full name","text",true],
+          ["matricNumber","Matric Number","e.g., NOU123456789","text",true],
+          ["email","Email Address","you@example.com","email",true],
+          ["phone","Phone Number","080 123 4567","tel",true],
+          ["programme","Programme (Degree)","e.g., Information Technology","text",true],
+          ["level","Level","e.g., 100 Level","text",true],
+          ["group","Group (optional)","e.g., Group A","text",false],
+          ["department","Department (optional)","e.g., Computer Science","text",false],
+          ["studyCentre","Study Centre (optional)","e.g., Ikorodu Study Centre","text",false]
+        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending)}/></div>)}
+        <button type="submit" id="payBtn" className="btn btn-primary" disabled={busy||(!items.length&&!pending)}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Processing..."}</>:<><i className="fas fa-credit-card"/> {pending?"Retry Confirmation":"Pay Now"}</>}</button>
+      </form>
+      {busy&&<div style={{textAlign:"center",marginTop:"1rem"}}><div className="loader" style={{borderTopColor:"var(--primary)"}}/><p style={{color:"var(--muted)",marginTop:".5rem"}}>Processing payment...</p></div>}
+    </div></div>
+  </div>;
 }
