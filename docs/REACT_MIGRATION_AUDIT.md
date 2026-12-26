@@ -571,3 +571,20 @@ No live account was modified, no database migration was run, and no payment or e
 - [x] Preserved existing amount, NGN currency, successful transaction, reference, buyer-email, pending-state, and atomic conditional-update checks. No schema change or real transaction was made.
 - [ ] Validate the exact metadata shape returned by Paystack using controlled test-mode payments for both normal checkout and Instant Seller checkout. Do not switch to live keys or run real payments.
 - [ ] Confirm GitHub Actions build for payment-hardening commits `f40a65476ed7454face9ccfbf913ea1d2f363a64` and `8ddbb96a797deefa80dc6d77a0af6c2c6c3fd062`.
+
+
+
+### Supabase RLS and remaining public-endpoint security review — 26 December 2026
+
+- [x] Inspected the four checked-in SQL migrations, including the Phase 1 RLS proposal and the Phase 2 seller/logbook-order proposal. Both RLS migrations explicitly describe themselves as review-only; they have not been applied by this work. Do not apply them to production or a live database as part of the React migration without a separate reviewed rollout and user approval.
+- [x] Confirmed the proposed policies separate public catalogue reads, authenticated student/admin access, seller-owned instant-sale reads, admin order management, and trusted service-role order/payment writes.
+- [ ] RLS proposal follow-up: the Phase 1 student update policy permits a student to update their own row broadly, while the trigger currently protects only selected billing/system fields. Before applying, inventory the actual students-table columns and explicitly restrict the self-service update surface (column grants and/or a complete trigger guard). Do not assume the current guard protects every system-managed field.
+- [ ] RLS proposal follow-up: inspect the deployed database's existing grants, policies, triggers, scheduled jobs and function privileges against these SQL files. Repository SQL is not proof of live database state.
+- [x] Reviewed guest logbook checkout: `api/create-logbook-order.js` recalculates prices from the server-side catalogue, validates selected codes and required normal-order fields, validates instant seller codes against the sellers table, and creates pending orders through the service-role client. The seller directory exposes only name and seller code in the API response.
+- [ ] Guest order creation remains an abuse/spam surface because it is intentionally unauthenticated and has no durable rate limit or idempotency key. CORS/origin checks are not authentication or rate limiting. Design a durable rate-limit/abuse-control mechanism before production release; do not add a process-memory limiter that is unreliable on serverless instances.
+- [x] Reviewed public order lookup: it requires both order number and matching email and returns a reduced order projection; it does not return buyer phone or study-centre fields.
+- [ ] Public feedback email remains directly callable without authentication or durable throttling. Input validation and HTML escaping are present, but they do not prevent mail abuse. Add a durable abuse-control design before production release; no email was sent during this review.
+- [ ] Legacy attendance-summary SQL contains a hard-coded Supabase function URL and issues an outbound HTTP request without an authorization header. The corresponding checked-in `send-attendance-notification/index.ts` is empty. Trace whether the SQL routine or trigger is active in the live database and either replace it with an authenticated, maintained delivery path or disable it through an approved database change. Do not invoke it as part of testing.
+- [ ] Complete deployed-database authorization tests for anonymous users, students, sellers, admins and super admins, including attempts to read or update another user's records and protected student fields. No live policy, trigger, function, or database data was changed in this review.
+
+No migration was applied, no live database was queried or modified, and no guest order, email, notification, payment or seller/admin account action was executed.
