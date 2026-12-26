@@ -80,53 +80,6 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
         </div>
     </section>
 
-    <!-- ========== ABOUT ========== -->
-    <section id="about" class="py-16 bg-gray-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid md:grid-cols-2 gap-12 items-center">
-                <div class="fade-up">
-                    <img src="about.jpg" alt="Students studying together" loading="lazy" class="about-image" />
-                </div>
-                <div class="fade-up">
-                    <span class="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">About Us</span>
-                    <h2 class="text-3xl font-bold text-gray-900 mb-4">What is CourseMate Tutorial?</h2>
-                    <p class="text-lg text-gray-600 leading-relaxed mb-6">
-                        CourseMate Tutorial is a <strong>physical tutorial program</strong> designed for undergraduate students who want to <strong>master their courses</strong> with structured, expert-led sessions that complement their university curriculum.
-                    </p>
-                    <div class="space-y-4">
-                        <div class="flex items-start gap-3">
-                            <div class="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5">
-                                <i class="fas fa-users text-sm"></i>
-                            </div>
-                            <div>
-                                <h4 class="font-semibold text-gray-900">Expert Instructors</h4>
-                                <p class="text-sm text-gray-500">Learn from tutors who know the curriculum inside out.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <div class="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5">
-                                <i class="fas fa-calendar-alt text-sm"></i>
-                            </div>
-                            <div>
-                                <h4 class="font-semibold text-gray-900">Structured Sessions</h4>
-                                <p class="text-sm text-gray-500">Monday, Wednesday, Friday — consistent, focused learning.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <div class="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5">
-                                <i class="fas fa-qrcode text-sm"></i>
-                            </div>
-                            <div>
-                                <h4 class="font-semibold text-gray-900">Track Your Progress</h4>
-                                <p class="text-sm text-gray-500">Real-time dashboard for attendance, payments, and performance.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- ========== HOW IT WORKS ========== -->
     <section id="how-it-works" class="py-16 bg-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -455,6 +408,35 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 
     <!-- ========== SCRIPTS ========== -->`;
 
+function LandingAbout() {
+  return <section id="about" className="py-16 bg-gray-50">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="grid md:grid-cols-2 gap-12 items-center">
+        <div className="fade-up"><img src="about.jpg" alt="Students studying together" loading="lazy" className="about-image" /></div>
+        <div className="fade-up">
+          <span className="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">About Us</span>
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">What is CourseMate Tutorial?</h2>
+          <p className="text-lg text-gray-600 leading-relaxed mb-6">CourseMate Tutorial is a <strong>physical tutorial program</strong> designed for undergraduate students who want to <strong>master their courses</strong> with structured, expert-led sessions that complement their university curriculum.</p>
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5"><i className="fas fa-users text-sm" /></div>
+              <div><h4 className="font-semibold text-gray-900">Expert Instructors</h4><p className="text-sm text-gray-500">Learn from tutors who know the curriculum inside out.</p></div>
+            </div>
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5"><i className="fas fa-calendar-alt text-sm" /></div>
+              <div><h4 className="font-semibold text-gray-900">Structured Sessions</h4><p className="text-sm text-gray-500">Monday, Wednesday, Friday — consistent, focused learning.</p></div>
+            </div>
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0 mt-0.5"><i className="fas fa-qrcode text-sm" /></div>
+              <div><h4 className="font-semibold text-gray-900">Track Your Progress</h4><p className="text-sm text-gray-500">Real-time dashboard for attendance, payments, and performance.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
 function LandingServices() {
   return <section id="services" className="py-16 bg-white">
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -638,16 +620,17 @@ function useOriginalHomepageBehaviour() {
 
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const servicesMarker = "    <!-- ========== ABOUT ========== -->";
-  const servicesStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const aboutStart = originalHomepageMarkup.indexOf(servicesMarker);
-  const beforeServices = originalHomepageMarkup.slice(0, servicesStart);
-  const afterServices = originalHomepageMarkup.slice(aboutStart);
+  const aboutMarker = "    <!-- ========== HOW IT WORKS ========== -->";
+  const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
+  const aboutStart = originalHomepageMarkup.indexOf(aboutMarker);
+  const beforeHero = originalHomepageMarkup.slice(0, heroStart);
+  const afterAbout = originalHomepageMarkup.slice(aboutStart);
   return <>
     <LandingNavigation />
-    <div dangerouslySetInnerHTML={{ __html: beforeServices }} />
+    <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
     <LandingStats />
     <LandingServices />
-    <div dangerouslySetInnerHTML={{ __html: afterServices }} />
+    <LandingAbout />
+    <div dangerouslySetInnerHTML={{ __html: afterAbout }} />
   </>;
 }
