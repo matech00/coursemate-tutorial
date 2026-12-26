@@ -662,3 +662,16 @@ No API request was sent to the payment endpoint and no payment, student record o
 - [ ] Do not invoke either Edge Function or the summary routine during audit/testing. No emails, notifications, or live database changes were made in this review.
 
 This review was read-only. No Edge Function was deployed or changed, no SQL migration was applied, and no attendance summary, email, notification, or scheduler job was executed.
+
+
+### Public checkout and feedback endpoint abuse-control review — 27 December 2026
+
+- [x] Re-reviewed `api/create-logbook-order.js`. Guest checkout is intentionally unauthenticated; server-side catalogue prices, selected book codes, order type, required normal-order fields and Instant Seller codes are validated before a pending order is inserted. Order numbers are generated server-side with a UUID.
+- [x] Confirmed this public order-creation endpoint has no durable per-IP/per-email rate limit, CAPTCHA/bot verification, or idempotency key. Repeated direct requests can create duplicate pending orders and database noise. Its Origin/CORS allowlist is not authentication and does not constrain non-browser clients.
+- [x] Re-reviewed the `feedback` branch in `api/send-email.js`. It validates and bounds the submitted name, email, subject and message and HTML-escapes content; the destination is fixed to the CourseMate admin inbox. However, it does not authenticate a caller or apply durable throttling/CAPTCHA, so direct requests can abuse the mail account and inbox. The Origin/CORS allowlist is not a rate limit or security boundary.
+- [x] Confirmed the other branches in `api/send-email.js` do require Admin authorization for ready-for-pickup email; the Instant Seller branch verifies Paystack transaction status, amount, currency, order metadata and customer email before sending sale notices.
+- [ ] Before production release, add durable abuse controls to guest order creation and public feedback: server-verified CAPTCHA/bot challenge plus persistent rate limits (for example, a managed rate-limit store or platform firewall rules) keyed by trusted request IP and normalized email, with conservative per-window limits and monitoring. Do not use in-memory serverless counters.
+- [ ] Add an idempotency design for order creation so browser retries or repeated submissions cannot create multiple pending orders for the same checkout intent. Any persistence/schema change must be reviewed separately; do not apply a database migration as part of this audit.
+- [ ] Test limits and challenge verification with safe synthetic requests in preview only. Do not create real customer orders or send feedback emails during security testing.
+
+No order, email, payment, or live database row was created or changed during this review.
