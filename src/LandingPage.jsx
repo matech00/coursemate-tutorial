@@ -80,46 +80,6 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
         </div>
     </section>
 
-    <!-- ========== HOW IT WORKS ========== -->
-    <section id="how-it-works" class="py-16 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-3xl mx-auto mb-10 fade-up">
-                <span class="inline-block px-4 py-2 bg-purple-50 text-purple-700 rounded-full text-sm font-medium mb-4">How It Works</span>
-                <h2 class="text-3xl font-bold text-gray-900 mb-4">Get Started in 3 Simple Steps</h2>
-                <p class="text-lg text-gray-600">From your house to the classroom — all online.</p>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-12 items-center">
-                <div class="fade-up order-2 md:order-1">
-                    <img src="tutorial.jpg" alt="Student with study materials" loading="lazy" class="how-image" />
-                </div>
-                <div class="fade-up space-y-6 order-1 md:order-2">
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">1</div>
-                        <div>
-                            <h3 class="font-semibold text-gray-900 text-lg">Register Online</h3>
-                            <p class="text-sm text-gray-500 mt-1">Create your account, choose your department, and enroll in the program.</p>
-                        </div>
-                    </div>
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">2</div>
-                        <div>
-                            <h3 class="font-semibold text-gray-900 text-lg">Complete Payment</h3>
-                            <p class="text-sm text-gray-500 mt-1">Pay securely online — full program fee or monthly instalment.</p>
-                        </div>
-                    </div>
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">3</div>
-                        <div>
-                            <h3 class="font-semibold text-gray-900 text-lg">Attend & Track</h3>
-                            <p class="text-sm text-gray-500 mt-1">Show up for classes, scan your QR code, and track your attendance in real-time.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- ========== LOGBOOK PROMO (Redesigned) ========== -->
     <section class="py-16 bg-gray-50">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -408,6 +368,26 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 
     <!-- ========== SCRIPTS ========== -->`;
 
+function LandingHowItWorks() {
+  return <section id="how-it-works" className="py-16 bg-white">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="text-center max-w-3xl mx-auto mb-10 fade-up">
+        <span className="inline-block px-4 py-2 bg-purple-50 text-purple-700 rounded-full text-sm font-medium mb-4">How It Works</span>
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">Get Started in 3 Simple Steps</h2>
+        <p className="text-lg text-gray-600">From your house to the classroom — all online.</p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-12 items-center">
+        <div className="fade-up order-2 md:order-1"><img src="tutorial.jpg" alt="Student with study materials" loading="lazy" className="how-image" /></div>
+        <div className="fade-up space-y-6 order-1 md:order-2">
+          <div className="flex items-start gap-4"><div className="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">1</div><div><h3 className="font-semibold text-gray-900 text-lg">Register Online</h3><p className="text-sm text-gray-500 mt-1">Create your account, choose your department, and enroll in the program.</p></div></div>
+          <div className="flex items-start gap-4"><div className="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">2</div><div><h3 className="font-semibold text-gray-900 text-lg">Complete Payment</h3><p className="text-sm text-gray-500 mt-1">Pay securely online — full program fee or monthly instalment.</p></div></div>
+          <div className="flex items-start gap-4"><div className="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">3</div><div><h3 className="font-semibold text-gray-900 text-lg">Attend & Track</h3><p className="text-sm text-gray-500 mt-1">Show up for classes, scan your QR code, and track your attendance in real-time.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
 function LandingAbout() {
   return <section id="about" className="py-16 bg-gray-50">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -620,17 +600,18 @@ function useOriginalHomepageBehaviour() {
 
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const aboutMarker = "    <!-- ========== HOW IT WORKS ========== -->";
+  const howItWorksMarker = "    <!-- ========== LOGBOOK PROMO";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const aboutStart = originalHomepageMarkup.indexOf(aboutMarker);
+  const howItWorksStart = originalHomepageMarkup.indexOf(howItWorksMarker);
   const beforeHero = originalHomepageMarkup.slice(0, heroStart);
-  const afterAbout = originalHomepageMarkup.slice(aboutStart);
+  const afterHowItWorks = originalHomepageMarkup.slice(howItWorksStart);
   return <>
     <LandingNavigation />
     <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
     <LandingStats />
     <LandingServices />
     <LandingAbout />
-    <div dangerouslySetInnerHTML={{ __html: afterAbout }} />
+    <LandingHowItWorks />
+    <div dangerouslySetInnerHTML={{ __html: afterHowItWorks }} />
   </>;
 }
