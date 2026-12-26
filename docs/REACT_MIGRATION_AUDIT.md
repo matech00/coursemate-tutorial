@@ -691,3 +691,22 @@ No order, email, payment, or live database row was created or changed during thi
 - [ ] Metadata/policy inspection is not a substitute for controlled role-based tests. Still test anonymous, student, seller, admin and super-admin read/write attempts against the live API without changing real records.
 
 This was a metadata and source review only. No application rows, storage objects, bucket settings, grants, policies, functions, or triggers were changed in the live project.
+
+
+### Server API authorization and payment/order workflow review — 27 December 2026
+
+- [x] Reviewed all 11 Vercel API handlers on `react-migration`: `complete-student-profile`, `create-logbook-order`, `create-seller`, `invite-admin`, `lookup-logbook-order`, `seller-handover`, `send-announcement`, `send-email`, `send-notifications`, `verify-logbook-payment`, and `verify-payment`.
+- [x] Confirmed privileged account operations use server-side Supabase Auth identity validation and role checks: seller creation and admin invitations require Super Admin; announcements and attendance email require Admin/Super Admin; pickup email requires Admin/Super Admin; seller handover derives the seller code from the authenticated account and updates only that seller's own `paid_instant` order.
+- [x] Confirmed student profile completion derives the row from the validated JWT user ID, checks for a verified account email, and updates only the matching user's student record. It does not accept a client-supplied student ID or role.
+- [x] Confirmed normal tutorial payment verification derives the account from a validated bearer token, verifies Paystack reference/status/NGN/amount/customer email, and delegates activation to the service-role-only transactional RPC. The client cannot choose another user's target student row.
+- [x] Confirmed normal logbook checkout verification is intentionally guest-capable but verifies the Paystack transaction against the stored order amount, NGN currency, order email and reference; it rejects references already bound to another order and uses a conditional pending-order update. Earlier audit entry records the required order-number metadata binding.
+- [x] Confirmed Instant Seller payment confirmation verifies Paystack status, amount, currency, buyer email, order metadata and seller assignment, rejects reference reuse, and only transitions a pending order. A retry of an already processed matching sale returns without repeating email.
+- [x] Confirmed public order lookup requires both a high-entropy generated order number and matching buyer email, and returns a limited order projection rather than buyer phone or study-centre fields.
+- [ ] Public order lookup still has no durable rate limit. Add throttling and monitoring with the other guest endpoints to reduce automated enumeration attempts, even though order number plus email are both required.
+- [ ] Attendance email handler validates the date's string format but not that it is a real calendar date. Add strict date parsing before release. Admin authorization is already enforced.
+- [ ] Announcement sending has a 1,000-student cap and an Admin/Super Admin check, but no durable per-admin cooldown/idempotency key. Consider a confirmation/cooldown and auditable announcement-send record before increasing batch sizes or enabling repeated bulk sends.
+- [ ] Verify operational email behavior and rollback/retry semantics for admin invitations: the invitation email is initiated before all subsequent metadata/database steps finish. No invitation was sent during this review.
+- [ ] Validate all endpoint contracts in the React preview with safe non-mutating requests and test accounts. Mutating endpoint tests must use synthetic data and must not send real emails, create real orders, invite users, or trigger payments.
+- [ ] CORS origin allowlists are present on browser-facing handlers, but are not treated as authentication or abuse protection. Server-side bearer-token and role validation remain the authorization boundary.
+
+This source review made no API calls to the deployed application and performed no user, payment, order, email, notification, or database mutations.
