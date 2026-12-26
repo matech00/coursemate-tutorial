@@ -64,8 +64,12 @@ export default function StudentPayments() {
         if (authError) throw authError;
         if (!user) { window.location.href = "/login.html"; return; }
         const { data: studentRecord, error: studentError } = await supabase
-          .from("students").select("*").eq("user_id", user.id).single();
-        if (studentError || !studentRecord) throw new Error("Student not found");
+          .from("students").select("*").eq("user_id", user.id).maybeSingle();
+        if (studentError) throw studentError;
+        if (!studentRecord || studentRecord.is_tutorial_student !== true) {
+          window.location.href = "/student/logbook/shop.html";
+          return;
+        }
         if (!active) return;
         setStudent({ ...studentRecord, email: user.email, userId: user.id });
 
