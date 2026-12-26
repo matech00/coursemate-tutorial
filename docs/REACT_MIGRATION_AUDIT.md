@@ -541,3 +541,23 @@ No credentials were exposed, accounts created, OAuth sign-ins initiated, payment
 - [x] Normalized unsupported registration `source` query values to the standard tutorial flow; only the explicit `source=logbook` value selects logbook-only registration. This aligns the React form's validation, student flag, and post-registration destination with the two supported registration modes.
 - [ ] Confirm GitHub Actions build for AuthPages commit `56f9665e69da6f24392951f827a9de9e56b483df`.
 - [ ] Browser-test both supported registration modes after a preview is available. No account was created and no payment was initiated.
+
+
+### Logbook buyer → tutorial student enrollment transition
+
+- [x] Found a parity/business-rule gap: an existing logbook-only `students` row could be sent through `complete-profile.html?source=tutorial`, but the server API updated contact/program fields without changing `is_tutorial_student`. The account therefore remained a logbook-only buyer after completing the tutorial enrollment form.
+- [x] Updated `api/complete-student-profile.js` on `react-migration` to mark the authenticated user's existing student row `is_tutorial_student: true`. When converting a non-tutorial record, it also initializes `payment_status: 'pending'`; an existing tutorial student's current payment status is preserved while completing missing profile details.
+- [x] Kept the existing authenticated JWT verification, user-scoped update predicate, API request shape, and database schema unchanged. New Google sign-ups still create tutorial student records with pending payment as before.
+- [ ] Browser-test a logbook-only account enrolling in tutorials: complete profile → payment → after verified payment, student dashboard. Also verify an already-paid tutorial student's status is not reset when completing missing profile details.
+- [ ] Confirm GitHub Actions build for API commit `61f4939751a8281a960f0be998cf205bde7ea1b9`.
+
+No live account was modified, no database migration was run, and no payment or email was triggered during this source change.
+
+### Initial server API security/parity review
+
+- [x] Compared production and migration API handlers for profile completion, seller creation, admin invitation, logbook order creation/lookup, seller handover, announcement delivery, email delivery, and payment verification.
+- [x] Confirmed the admin/seller write endpoints inspected authenticate the supplied Supabase token and check the relevant database role or seller ownership before privileged writes.
+- [x] Confirmed the logbook order lookup response on the migration branch returns a reduced set of fields compared with production, avoiding unnecessary exposure of buyer phone, address-like study-centre details and other personal fields on the public order lookup route.
+- [ ] Further validate instant-sale Paystack verification against transaction metadata as well as reference, amount, currency and customer email before considering any change; use a controlled Paystack test-mode transaction only after the preview and credentials are confirmed.
+- [ ] Review public feedback email abuse controls and request throttling; do not introduce an external rate-limit store or schema change without an approved design.
+- [ ] Continue reviewing all API handlers and database RLS policies; source inspection is not a substitute for live authorization tests.
