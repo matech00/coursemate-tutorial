@@ -19,7 +19,6 @@ export default function StudentLogbookQuickBuy() {
       node.append(icon,text,close); container.appendChild(node); window.setTimeout(()=>node.remove(),5000);
     };
     let selectedBook=null, sellersList=[], disposed=false;
-    const client = window.supabase?.createClient?.(SUPABASE_URL, window.SUPABASE_ANON_KEY || SUPABASE_ANON_KEY);
     const loadSelectedLogbook = () => {
       try {
         const data=sessionStorage.getItem("selectedLogbook");
@@ -34,13 +33,21 @@ export default function StudentLogbookQuickBuy() {
     };
     const loadSellers = async () => {
       try {
-        if(!client) throw new Error("Seller service is unavailable.");
-        const {data,error}=await client.from("sellers").select("seller_code,name").order("name");
-        if(error) throw error;
-        sellersList=data||[];
-        const select=el("seller");
-        sellersList.forEach(s=>{const option=document.createElement("option");option.value=s.seller_code;option.textContent=s.name+" ("+s.seller_code+")";select.appendChild(option);});
-      } catch(error) { console.error("Load sellers error:",error);toast("Failed to load sellers. Please refresh.","error"); }
+        const response = await fetch(window.location.origin + "/api/create-logbook-order", { method: "GET" });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Seller service is unavailable.");
+        sellersList = Array.isArray(result.sellers) ? result.sellers : [];
+        const select = el("seller");
+        sellersList.forEach(s => {
+          const option = document.createElement("option");
+          option.value = s.seller_code;
+          option.textContent = s.name + " (" + s.seller_code + ")";
+          select.appendChild(option);
+        });
+      } catch(error) {
+        console.error("Load sellers error:", error);
+        toast("Failed to load sellers. Please refresh.", "error");
+      }
     };
     const makeReceipt = (order,sellerName,sellerCode) => ({
       instantId:order.order_number,buyerName:order.student_name,email:order.email,
