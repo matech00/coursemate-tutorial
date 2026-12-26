@@ -180,3 +180,16 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Continue replacing the legacy injected runtime with React state and event handlers; this fix does not complete that rewrite.
 
 **Commit:** `d716a3212205f92ccbb16203601e96cb0eafb102` on `react-migration`.
+
+
+### Admin Student Management — React state migration (in progress)
+
+- [x] Replaced the Student Management page's injected classic-script runtime and `dangerouslySetInnerHTML` page markup with a React-rendered screen.
+- [x] Moved student loading, text search, payment-status filtering, result counts, notification display/read state, student detail modal, recent attendance, responsive sidebar state, theme toggle, and CSV export into React state and event handlers.
+- [x] Kept the existing Supabase tables, selected student/attendance fields, route links, CSS class names, and payment-status labels; no schema or backend changes.
+- [x] CSV export now quotes/escapes cell values so commas, quotes, and line breaks in student data do not corrupt exported columns.
+- [ ] Build/CI verification for commit `bd0757230a8da684f181726aec134132ebe01345`.
+- [ ] Browser verification with safe admin/test accounts for authorization, student list, filters, detail modal, attendance, notifications, CSV output, and mobile layout.
+- [ ] Review visual parity and keyboard/accessibility behaviour before marking the screen complete.
+
+**Status:** The imperative runtime has been removed from this screen, but functional/browser verification is still outstanding. Do not mark the Student Management migration complete until those checks pass.
