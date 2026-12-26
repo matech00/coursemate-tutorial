@@ -171,3 +171,12 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 
 
 **Build correction note:** The first admin-client commits exposed a build error in the dashboard's escaped legacy script string. The runtime was corrected so its script text remains properly escaped and both injected runtimes consistently use the temporary shared-client bridge (rather than referring to the React module's lexical import). The subsequent CI runs are the verification gate; do not treat this admin batch as build-verified until they complete successfully.
+
+
+### Admin runtime follow-up — shared-client reference correction
+
+- [x] Corrected the Student Management role lookup to use the runtime's declared `supabaseClient` reference. The prior injected-script code referenced the React module import name `supabase` directly, which is not available as a global lexical binding inside the dynamically appended classic script; that could make the role lookup fail and hide the Super Admin navigation link.
+- [ ] Verify the role-based navigation and remaining Student Management workflows in a browser with safe admin/test accounts.
+- [ ] Continue replacing the legacy injected runtime with React state and event handlers; this fix does not complete that rewrite.
+
+**Commit:** `d716a3212205f92ccbb16203601e96cb0eafb102` on `react-migration`.
