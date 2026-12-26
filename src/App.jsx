@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import AuthPages from "./AuthPages.jsx";
 import StudentDashboard from "./StudentDashboard.jsx";
 import StudentProfile from "./StudentProfile.jsx";
@@ -26,6 +25,7 @@ import AdminFlyer from "./AdminFlyer.jsx";
 import AdminPrintOrders from "./AdminPrintOrders.jsx";
 import AdminSellerDashboard from "./AdminSellerDashboard.jsx";
 import AdminSuperSettings from "./AdminSuperSettings.jsx";
+import AdminSettings from "./AdminSettings.jsx";
 import PaymentPage from "./PaymentPage.jsx";
 import LandingPage from "./LandingPage.jsx";
 
