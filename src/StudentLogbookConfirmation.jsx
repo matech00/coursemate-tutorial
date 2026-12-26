@@ -61,7 +61,7 @@ export default function StudentLogbookConfirmation() {
         el("orderStatusBadge").innerHTML='<span class="badge '+(STATUS_BADGE[status]||"badge-accepted")+'">'+esc(STATUS_LABELS[status]||status)+'</span>';
         renderTracker(status); renderItemsFromDb(dbOrder);
         const key="emailSent_"+order.orderNumber;
-        if(dbOrder.email&&!sessionStorage.getItem(key)){
+        if(!sessionStorage.getItem(key)){
           sessionStorage.setItem(key,"1");
           fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"order_received",order_number:order.orderNumber})}).catch(err=>console.error("Email error:",err));
         }
