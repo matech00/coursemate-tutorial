@@ -137,9 +137,14 @@ BEGIN
        OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
        OR NEW.qr_code IS DISTINCT FROM OLD.qr_code
        OR NEW.is_tutorial_student IS DISTINCT FROM OLD.is_tutorial_student
+       OR NEW.logbook_orders_count IS DISTINCT FROM OLD.logbook_orders_count
+       OR NEW.user_id IS DISTINCT FROM OLD.user_id
+       OR NEW.email IS DISTINCT FROM OLD.email
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.id IS DISTINCT FROM OLD.id
      )
   THEN
-    RAISE EXCEPTION 'Students cannot modify payment or system-managed fields';
+    RAISE EXCEPTION 'Students cannot modify identity, payment, or system-managed fields';
   END IF;
   RETURN NEW;
 END;
