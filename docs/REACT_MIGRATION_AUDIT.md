@@ -324,3 +324,17 @@ Commit: 0955dd330438d3653ff7c3d029538ae241f68c17, followed by the legacy verific
 - [ ] Review responsive and keyboard/accessibility parity before marking both screens complete.
 
 Commits: Student Profile `b3ead645b11710359bca9d0b9fe618aa610e8cb7`; Student Settings `f2823e00e4e1595c95879881b7f7467c2186edde`, both on `react-migration`. No production deployment, merge, payment, email, or schema change was performed.
+
+
+### Student Payments — React state migration (CI/browser verification pending)
+
+- [x] Replaced imperative DOM/class manipulation and global `window.toggleSidebar`, `window.toggleTheme`, and `window.handleLogout` handlers with React state and component callbacks.
+- [x] Preserved authenticated tutorial-student lookup, logbook-buyer routing, dynamic `full_fee`/`monthly_fee` settings, payment-history query and descending date order, current plan/status and expiry countdown, both payment plan cards, and responsive navigation/theme.
+- [x] Preserved the existing Paystack Inline integration and authenticated `/api/verify-payment` server verification request. Payment activation remains server-authoritative; no client-side payment status mutation was added.
+- [x] Kept the existing `students`, `settings`, and `payments` data contracts and existing verification API; no schema or API changes.
+- [x] Replaced blocking alert-only verification feedback with an accessible in-page status message; successful verification routes to the existing student dashboard.
+- [ ] Verify CI for commit `465fa34876425facf28991e39d972494438729b3`.
+- [ ] Browser-test fee loading, payment history, expiry countdown, Paystack modal open/close and server verification using a safe test-mode account/key. Do not initiate a live transaction during migration.
+- [ ] Confirm Paystack script availability and responsive payment-history table behaviour in the deployed preview before release.
+
+Commit: `465fa34876425facf28991e39d972494438729b3` on `react-migration`. No live payment, production deployment, merge, or database change was performed.
