@@ -600,3 +600,19 @@ No migration was applied, no live database was queried or modified, and no guest
 - [ ] Confirm GitHub Actions build for route/component commits `4fff8ac8b004dd57b3d5db94590fc5ee00749453` and `2eb0bbfc374e616a68cf4cfc51d72f9b3d20f566`.
 
 No order was changed, printed, emailed, or deleted during this correction.
+
+
+### Admin route and server-side authorization pass — 26 December 2026
+
+- [x] GitHub Actions run 258 passed for route correction commit `4fff8ac8b004dd57b3d5db94590fc5ee00749453`.
+- [x] GitHub Actions run 259 passed for print-queue role correction commit `2eb0bbfc374e616a68cf4cfc51d72f9b3d20f566`.
+- [x] Reviewed the React route table: all current admin management routes are wrapped by `AdminAccessGuard`; Super Admin Settings additionally requires `super_admin`; the seller dashboard performs its own authenticated seller ownership check.
+- [x] Reviewed `AdminAccessGuard`: it validates the Supabase user, looks up the server-side `admins.role`, permits Admin/Super Admin for ordinary admin routes, and fails closed on lookup errors.
+- [x] Reviewed core server endpoints: course payment verification derives the account from a verified bearer token and scopes the student row by that user; notification and announcement endpoints verify Admin/Super Admin; seller handover verifies seller identity and scopes the order to that seller's code; seller creation and admin invitation are Super Admin-only.
+- [x] Reviewed profile completion: it verifies the user's bearer token and updates only the student row matching the authenticated user ID.
+- [ ] Continue validating every client-side admin action against its server-side RLS/API enforcement; a React route guard is not a substitute for database authorization.
+- [ ] Confirm whether all role-sensitive fields in the database are protected against direct client updates, particularly student payment status, role assignments, seller codes and order state.
+- [ ] Confirm the deployed `activate_course_payment` function's privileges, input validation, uniqueness constraints and transactional behavior against the checked-in SQL and live database configuration.
+- [ ] Browser-test Admin and Super Admin permissions on every admin route, including direct URL access, expired sessions and users whose admin lookup fails.
+
+No live database state was queried or modified. No account, invitation, seller, payment, notification or email action was performed.
