@@ -440,3 +440,13 @@ Commits: Payment Page React conversion `af5271d55ce79c2192e85ab0893b334a0036f945
 - [ ] Confirm the GitHub Actions build for the latest cleanup commit before treating this batch as build-verified.
 
 Commits: admin entry cleanup commits are on `react-migration`, latest `4b64257b4d86a3ac7db7241272aad26419990026`. No production branch change, deployment, payment, email, or database modification was performed.
+
+
+### Logbook entry cleanup — React migration batch
+
+- [x] Removed unused Supabase CDN bootstrap tags from the Quick Buy, Confirmation, My Orders, and Receipt HTML shells after checking that their React components do not access the global Supabase client.
+- [x] Kept the shared Supabase client where the React Shop page requires it, and retained Paystack, Tailwind, and page-specific dependencies where the components still rely on them.
+- [ ] Verify the four logbook routes load in the browser preview and complete their safe, non-transactional paths.
+- [ ] Confirm CI for the latest cleanup commit.
+
+Commits: `2b4441341e573ad906d6fb2cba02dfd44537adbc`, `6ee6f03505e6b8087e430696cd000922161a44e2`, `d64edf0e9ab01451770f084d0cae6f21b97daa39`, `85d5fb09c5d6caf2e7679383182e673696515447`, all on `react-migration`. No production deployment, payment, email, or database write was performed.
