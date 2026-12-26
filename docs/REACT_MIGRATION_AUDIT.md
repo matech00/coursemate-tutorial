@@ -485,3 +485,15 @@ Commit: `bc0d285e9021c8878818745cdde81b0090308ebf` on `react-migration`. No prod
 - [ ] Browser-test redirect routing and payment page initialization in preview; do not initiate a live transaction.
 
 Commits: `cfd4f884613858effde71ecc57f43b357823c1c6` and `2317cf807b8ca2ed95bbfc0cf2dbf96e8fe48fd4`, on `react-migration`. No production deployment, payment, email, or database write was performed.
+
+
+### Landing Page — final legacy runtime removal
+
+- [x] Removed the redundant homepage-specific Supabase client creation and `window.supabaseClient` global bridge; the React landing page does not need a second client.
+- [x] Replaced direct DOM show/hide mutations for guest and logged-in navigation with React state, preserving the existing `studentEmail` / `adminEmail` login-state rule and the same links.
+- [x] Added cross-tab storage and visibility synchronization for the navigation state.
+- [x] Retained the existing IntersectionObserver fade-up animation and cleanup.
+- [ ] Browser-test desktop/mobile navigation for guest and authenticated states, including returning to the tab after sign-in.
+- [ ] Confirm GitHub Actions build for commit `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06`.
+
+Commit: `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` on `react-migration`. No production deployment, auth action, payment, email, or database write was performed.
