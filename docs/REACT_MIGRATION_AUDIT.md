@@ -18,7 +18,7 @@ This section supersedes the original baseline findings and older batch notes bel
 - The main migration gap is no longer creating the page components; it is reconciling legacy features and API contracts, then performing complete browser-based regression testing and fixing any differences. Instructor functionality remains unconfirmed because no dedicated instructor route was found in the original route inventory.
 - Security review, tracked-secret verification/rotation, legacy dependency cleanup, role/access verification, visual consistency, and owner acceptance testing remain outstanding.
 
-**Current branch comparison at this update:** `react-migration` is 282 commits ahead of `main`, with no commits behind. Keep `main` and the production URL untouched until the owner explicitly approves cutover.
+**Current branch comparison at this update:** `react-migration` is 289 commits ahead of `main`, with no commits behind. Keep `main` and the production URL untouched until the owner explicitly approves cutover.
 
 ## Migration rules
 
@@ -514,3 +514,9 @@ Commit: `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` on `react-migration`. No prod
 - [ ] Verify root landing-page load and the optional `react.html` entry in the preview.
 
 Commits: `521c4fe2130905ac4c96281a34ed053e598091e9` and `880df39f9f52151cbf22045396fc242745abda78` on `react-migration`.
+
+
+### Root/standalone entry build verification
+
+- [x] GitHub Actions build passed after removing the unused Supabase CDN from `index.html` and `react.html` (run `51985504576`, run 246; the build includes the landing-page React cleanup).
+- [ ] Browser preview verification remains outstanding because Vercel's preview build limit has not cleared.
