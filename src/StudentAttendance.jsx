@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
-const styles = \`
+const styles = `
 :root{--bg:#f9fafb;--card:#fff;--text:#111827;--border:#e5e7eb;--muted:#6b7280;--shadow:0 2px 8px rgba(0,0,0,.02);--hover-bg:#f3f4f6;--primary:#008751;--primary-light:#E8F5E9;--primary-dark:#006d3f}
 body.dark{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--border:#334155;--muted:#94a3b8;--shadow:0 2px 8px rgba(0,0,0,.3);--hover-bg:#2d3748}
 body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;margin:0;padding:0;min-height:100vh;transition:background .3s,color .3s}
@@ -25,7 +25,7 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 .text-muted{color:var(--muted)}.text-center{text-align:center}.loader{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto}@keyframes spin{to{transform:rotate(360deg)}}
 .mt-2{margin-top:.5rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.text-red-500{color:#ef4444}.flex-center{display:flex;align-items:center;gap:.5rem}.text-sm{font-size:.875rem}.text-xl{font-size:1.25rem}.font-bold{font-weight:700}.text-primary{color:var(--primary)}
 @media(max-width:640px){.stats-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:768px){.sidebar{transform:translateX(-100%);width:75%;max-width:280px}.sidebar.open{transform:translateX(0)}.main-content{margin-left:0;padding:1rem}.topbar .menu-toggle{display:block}}@media(min-width:769px){.sidebar-overlay{display:none!important}}
-\`;
+`;
 const links=[["dashboard.html","fa-home","Dashboard"],["profile.html","fa-user","Profile"],["settings.html","fa-cog","Settings"],["payments.html","fa-credit-card","Payments"],["attendance.html","fa-clipboard-list","Attendance"],["qr.html","fa-qrcode","My QR Code"],["id-card.html","fa-id-card","ID Card"]];
 export default function StudentAttendance(){
  const [records,setRecords]=useState([]);
