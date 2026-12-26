@@ -561,3 +561,13 @@ No live account was modified, no database migration was run, and no payment or e
 - [ ] Further validate instant-sale Paystack verification against transaction metadata as well as reference, amount, currency and customer email before considering any change; use a controlled Paystack test-mode transaction only after the preview and credentials are confirmed.
 - [ ] Review public feedback email abuse controls and request throttling; do not introduce an external rate-limit store or schema change without an approved design.
 - [ ] Continue reviewing all API handlers and database RLS policies; source inspection is not a substitute for live authorization tests.
+
+
+### Logbook Paystack transaction-to-order binding
+
+- [x] Hardened normal logbook payment verification to require Paystack transaction metadata `order_number` to match the pending database order.
+- [x] Hardened Instant Seller payment verification to require Paystack transaction metadata `instant_id` and `seller_code` to match the pending order and its assigned seller.
+- [x] Both handlers now reject a Paystack reference already recorded against a different logbook order before accepting it, reducing cross-order payment-reference replay risk.
+- [x] Preserved existing amount, NGN currency, successful transaction, reference, buyer-email, pending-state, and atomic conditional-update checks. No schema change or real transaction was made.
+- [ ] Validate the exact metadata shape returned by Paystack using controlled test-mode payments for both normal checkout and Instant Seller checkout. Do not switch to live keys or run real payments.
+- [ ] Confirm GitHub Actions build for payment-hardening commits `f40a65476ed7454face9ccfbf913ea1d2f363a64` and `8ddbb96a797deefa80dc6d77a0af6c2c6c3fd062`.
