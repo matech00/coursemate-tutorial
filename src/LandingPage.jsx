@@ -211,9 +211,6 @@ function useOriginalHomepageBehaviour() {
 
     return () => {
       observer?.disconnect();
-      menuButton?.removeEventListener("click", toggleMenu);
-      document.removeEventListener("click", closeBackdrop);
-      delete window.handleFeedback; delete window.closeFeedbackModal; delete window.closeMobileMenu;
     };
   }, []);
 }
