@@ -659,7 +659,7 @@ const pageRuntime = String.raw`// ==============================================
             const icon = document.querySelector('.theme-toggle i');
             if (icon) icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
         }
-        document.addEventListener('DOMContentLoaded', loadTheme);
+        loadTheme();
 
         // ============================================================
         // LOGOUT
