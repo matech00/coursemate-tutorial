@@ -375,3 +375,11 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [ ] Continue with Checkout, Quick Buy, Confirmation, Receipt, and My Orders after inspecting their backend contracts and safe test requirements.
 
 **Status:** Shop and Cart are now state-driven React screens. This is not end-to-end purchase-flow verification.
+
+
+### Logbook Checkout — React state migration (verification pending)
+
+- [x] Replaced document lookups, imperative item/toast DOM construction, injected HTML markup, and form event listeners with React-rendered JSX and controlled form state.
+- [x] Preserved required/optional buyer fields, NOU matric-number validation, cart item display and totals, `logbookCart`, normal-order payload fields, existing order-creation and Paystack setup contracts, payment verification endpoint, pending-payment retry storage, and confirmation redirect.
+- [x] Kept payment initiation behind explicit form submission; no order was created and no payment was initiated during this migration.
+- [ ] Build/CI verification and browser testing remain outstanding, including Paystack test-mode callback/close/retry paths and form validation.
