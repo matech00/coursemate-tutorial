@@ -588,3 +588,15 @@ No live account was modified, no database migration was run, and no payment or e
 - [ ] Complete deployed-database authorization tests for anonymous users, students, sellers, admins and super admins, including attempts to read or update another user's records and protected student fields. No live policy, trigger, function, or database data was changed in this review.
 
 No migration was applied, no live database was queried or modified, and no guest order, email, notification, payment or seller/admin account action was executed.
+
+
+### Print queue role parity correction — 26 December 2026
+
+- [x] Compared the legacy `admin/print-orders.html` with the React route and component. Legacy administrators could use the print queue; only the Delete action was restricted to Super Admin.
+- [x] Corrected `src/App.jsx` so the print queue route accepts both Admin and Super Admin through the shared admin guard.
+- [x] Corrected `src/AdminPrintOrders.jsx` to allow both roles to load and manage the queue while rendering the permanent Delete action only for Super Admin.
+- [x] This aligns with the proposed Phase 2 RLS policy, which allows admins to read/manage orders and reserves order deletion for Super Admin.
+- [ ] Verify both roles in browser preview: Admin can process/print/confirm pickup but sees no Delete action; Super Admin can also delete after explicit confirmation.
+- [ ] Confirm GitHub Actions build for route/component commits `4fff8ac8b004dd57b3d5db94590fc5ee00749453` and `2eb0bbfc374e616a68cf4cfc51d72f9b3d20f566`.
+
+No order was changed, printed, emailed, or deleted during this correction.
