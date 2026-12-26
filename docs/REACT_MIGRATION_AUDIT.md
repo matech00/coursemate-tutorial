@@ -218,3 +218,16 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Verify role visibility, dashboard metrics, revenue totals, notification actions and mobile layout with safe test accounts.
 
 **Dashboard commits:** `41509a4d016bdcd3762958ba394196a86a7950d0` and role-visibility correction `877debf7bcab3181b04b8baad8003bd2ae3a463e`, on `react-migration`.
+
+
+### Admin Dashboard — build correction and next batch inspection
+
+- [x] Fixed the malformed dashboard query-array closing bracket that caused the CI build failure on commit `877debf7bcab3181b04b8baad8003bd2ae3a463e`.
+- [ ] Re-run and confirm CI for correction commit `d892a0fd6b2405b0e29c64a0a295ff19bc809d79`; it was still running when this note was added.
+- [ ] Migrate Admin Payments from injected markup/classic-script runtime to React state and event handlers.
+- [ ] Migrate Admin Attendance from injected markup/classic-script runtime to React state and event handlers.
+- [ ] Migrate Admin Announcements from injected markup/classic-script runtime to React state and event handlers.
+- [ ] Preserve existing Supabase tables/fields, admin permissions, API contract for announcements, CSV export, session controls, filters, notification actions, and page routes. Do not send real announcement emails or alter live records during tests.
+- [ ] Verify all three screens with safe test accounts and build CI before marking this batch complete.
+
+**Current scope note:** Payments, Attendance and Announcements were inspected and confirmed to still contain injected HTML, dynamically appended classic scripts, and direct DOM mutations. They are not yet React-migrated. This inspection makes no changes to their behaviour or backend.
