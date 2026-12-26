@@ -231,3 +231,18 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Verify all three screens with safe test accounts and build CI before marking this batch complete.
 
 **Current scope note:** Payments, Attendance and Announcements were inspected and confirmed to still contain injected HTML, dynamically appended classic scripts, and direct DOM mutations. They are not yet React-migrated. This inspection makes no changes to their behaviour or backend.
+
+
+### Admin Payments, Attendance and Announcements — React implementation (verification pending)
+
+- [x] Payments: replaced injected HTML and the dynamically appended script with React-rendered records, payment-status filtering, summary counts, update modal, Supabase status update, and CSV export.
+- [x] Attendance: replaced injected HTML and imperative runtime with React state for today's records, session controls, test mode, student lookup/manual check-in, payment/grace-period status calculation, confirmation modal, and optional HTML5 QR scanner integration.
+- [x] Announcements: replaced injected HTML and event listeners with React form state, announcement history, expiry labels, reload, and the existing authenticated `/api/send-announcement` request contract.
+- [x] All three screens use the shared `src/lib/supabase.js` client and the existing tables/columns; no schema changes.
+- [ ] CI/build verification for the Payments and Attendance commits is still queued; the Announcements commit was pushed immediately after them and its workflow run is not yet listed in the latest Actions response.
+- [ ] Browser verification remains outstanding for filters, payment update, CSV contents, attendance session lifecycle, QR camera permission/scan, notification delivery, and announcement API response handling.
+- [ ] Attendance session-close finalization and its notification/email-log side effects must be compared against the legacy implementation before the page is marked complete. Do not test by sending real notifications.
+- [ ] Confirm shared admin navigation/role visibility, responsive layout, and theme parity in browser.
+- [ ] Recheck that announcement sending is only triggered by an explicit admin form submission; no real emails have been sent during migration.
+
+**Commits:** Payments `4d2f92e9c1b127db1d66df8a9d748f4523796bcc`; Attendance `517559f746842be3dedd16bc97dc172bfa513d1f`; Announcements `9dc624350390fb5dbbb9dfc9d0540d9901883a40`, all on `react-migration`.
