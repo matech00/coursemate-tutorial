@@ -202,6 +202,19 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [x] Reused the shared Supabase client; retained existing tables and fields with no database changes.
 - [x] Reduced the previous per-student attendance request loop to one date-range attendance query plus the daily count query.
 - [ ] Verify visual and data behaviour in a browser using a safe admin account.
-- [ ] Confirm CI build for commit `5698754978f1bf59607ea29e929ea35f4e9d0aad` before marking this screen build-verified.
+- [x] CI build passed for commit `5698754978f1bf59607ea29e929ea35f4e9d0aad`.
 
 **Commit:** `5698754978f1bf59607ea29e929ea35f4e9d0aad` on `react-migration`. No changes to `main` or production deployment.
+
+
+### Admin Dashboard — React state migration
+
+- [x] Replaced injected markup, dynamically appended classic script, global Supabase bridge, and direct DOM updates with React-rendered components and state.
+- [x] Preserved admin authentication/role lookup, navigation, mobile sidebar, theme preference, notifications and mark-as-read action, dashboard refresh, summary metrics, recent attendance activity, and session status.
+- [x] Preserved the existing super-admin-only tutorial/logbook revenue visibility and normal-admin best-student summary.
+- [x] Preserved the top-five attendance ranking for both admin roles; ranking now uses a single 30-day attendance query rather than one query per student.
+- [x] Kept existing Supabase tables, payment-status revenue assumptions, route links, and schema unchanged.
+- [ ] Confirm CI and browser-level parity on the final dashboard commit.
+- [ ] Verify role visibility, dashboard metrics, revenue totals, notification actions and mobile layout with safe test accounts.
+
+**Dashboard commits:** `41509a4d016bdcd3762958ba394196a86a7950d0` and role-visibility correction `877debf7bcab3181b04b8baad8003bd2ae3a463e`, on `react-migration`.
