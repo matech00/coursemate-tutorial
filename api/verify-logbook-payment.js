@@ -1,4 +1,5 @@
 const { createClient } = require('@supabase/supabase-js');
+const nodemailer = require('nodemailer');
 
 const SITE_ORIGIN = 'https://coursemate-tutorial.vercel.app';
 const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -26,7 +27,7 @@ module.exports = async function handler(req, res) {
 
         const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
         const { data: order, error: orderError } = await db.from('logbook_orders')
-            .select('order_number,email,amount,status,payment_reference,order_type')
+            .select('order_number,email,student_name,logbook_code,logbook_name,amount,status,payment_reference,order_type')
             .eq('order_number', orderNumber).maybeSingle();
         if (orderError || !order || order.order_type !== 'normal') return res.status(404).json({ error: 'Order not found.' });
         if (order.status === 'accepted' && order.payment_reference === reference) {
@@ -59,7 +60,28 @@ module.exports = async function handler(req, res) {
             }
             return res.status(409).json({ error: 'Payment was verified but order confirmation needs support.' });
         }
-        return res.status(200).json({ success: true, order_number: orderNumber });
+        let emailSent = false;
+        if (validEmail(order.email) && process.env.GMAIL_APP_PASSWORD) {
+            try {
+                const mailer = nodemailer.createTransport({
+                    service: 'gmail',
+                    auth: { user: 'coursematetutorial@gmail.com', pass: process.env.GMAIL_APP_PASSWORD }
+                });
+                await mailer.sendMail({
+                    from: '"CourseMate Logbook" <coursematetutorial@gmail.com>',
+                    to: order.email,
+                    subject: 'Order Received - ' + order.order_number,
+                    text: 'Hello ' + (order.student_name || 'Student') + ', your logbook order ' + order.order_number + ' has been received.',
+                    html: '<h2>Order Received</h2><p>Hello <b>' + String(order.student_name || 'Student').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '</b>, we have received your logbook request.</p><p><b>Order:</b> ' + order.order_number + '<br><b>Logbook:</b> ' + String(order.logbook_code || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + ' - ' + String(order.logbook_name || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '<br><b>Amount:</b> ₦' + Number(order.amount || 0).toLocaleString('en-NG') + '</p>'
+                });
+                emailSent = true;
+            } catch (emailError) {
+                console.error('Order confirmation email failed:', emailError.message);
+            }
+        } else {
+            console.error('Order confirmation email skipped: email service is not configured or address is invalid.');
+        }
+        return res.status(200).json({ success: true, order_number: orderNumber, emailSent });
     } catch (error) {
         console.error('Logbook payment verification failed:', error);
         return res.status(500).json({ error: 'Payment verification failed.' });
