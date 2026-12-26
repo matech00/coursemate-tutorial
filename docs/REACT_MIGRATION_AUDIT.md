@@ -450,3 +450,13 @@ Commits: admin entry cleanup commits are on `react-migration`, latest `4b64257b4
 - [ ] Confirm CI for the latest cleanup commit.
 
 Commits: `2b4441341e573ad906d6fb2cba02dfd44537adbc`, `6ee6f03505e6b8087e430696cd000922161a44e2`, `d64edf0e9ab01451770f084d0cae6f21b97daa39`, `85d5fb09c5d6caf2e7679383182e673696515447`, all on `react-migration`. No production deployment, payment, email, or database write was performed.
+
+
+### Shared Supabase client consolidation — Admin Redirect
+
+- [x] Replaced the standalone Supabase client configuration in `src/AdminRedirect.jsx` with the shared `src/lib/supabase.js` client used by the rest of the React application.
+- [x] Preserved the existing authenticated lookup and redirects for admin, super admin, student, and unregistered users.
+- [x] Avoided duplicating client configuration in the route component; no service-role credential or database change introduced.
+- [ ] Browser-test the admin redirect for each supported account type in the preview environment.
+
+Commit: `bc0d285e9021c8878818745cdde81b0090308ebf` on `react-migration`. No production deployment or account action was performed.
