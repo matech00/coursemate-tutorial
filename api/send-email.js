@@ -12,6 +12,11 @@ function escapeHtml(value) {
 function validEmail(value) {
     return typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
+function customField(metadata, name) {
+    return Array.isArray(metadata?.custom_fields)
+        ? metadata.custom_fields.find(field => field?.variable_name === name)?.value
+        : undefined;
+}
 function createAdminClient() {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -92,11 +97,17 @@ module.exports = async function handler(req, res) {
             if (!order) return res.status(404).json({ error: 'Instant order not found.' });
             if (order.status === 'paid_instant' && order.payment_reference === reference) return res.status(200).json({ success: true, alreadyProcessed: true });
             if (order.status !== 'pending' || order.payment_reference) return res.status(409).json({ error: 'Order is not awaiting payment.' });
+            const { data: reusedReference, error: referenceError } = await supabase.from('logbook_orders')
+                .select('order_number').eq('payment_reference', reference).neq('order_number', instantId).limit(1).maybeSingle();
+            if (referenceError) throw referenceError;
+            if (reusedReference) return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
             const verifyResponse = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(reference), { headers: { Authorization: 'Bearer ' + secret } });
             const verify = await verifyResponse.json();
             const tx = verify && verify.data;
             if (!verifyResponse.ok || !verify.status || !tx || tx.status !== 'success' || tx.reference !== reference ||
                 tx.currency !== 'NGN' || Number(tx.amount) !== Number(order.amount) * 100 ||
+                String(customField(tx.metadata, 'instant_id') || '') !== instantId ||
+                String(customField(tx.metadata, 'seller_code') || '') !== String(order.referrer_code || '') ||
                 !validEmail(order.email) || String(tx.customer?.email || '').toLowerCase() !== order.email.toLowerCase()) {
                 return res.status(400).json({ error: 'Payment could not be verified for this order.' });
             }
