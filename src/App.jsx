@@ -25,6 +25,7 @@ import AdminFlyer from "./AdminFlyer.jsx";
 import AdminPrintOrders from "./AdminPrintOrders.jsx";
 import AdminSellerDashboard from "./AdminSellerDashboard.jsx";
 import AdminSuperSettings from "./AdminSuperSettings.jsx";
+import PaymentPage from "./PaymentPage.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -723,6 +724,7 @@ export default function App() {
   if (path.endsWith("/admin/print-orders.html")) return <AdminPrintOrders />;
   if (path.endsWith("/admin/seller-dashboard.html")) return <AdminSellerDashboard />;
   if (path.endsWith("/admin/super-settings.html")) return <AdminSuperSettings />;
+  if (path.endsWith("/payment.html")) return <PaymentPage />;
   if (path.endsWith("/admin/settings.html")) return <AdminSettings />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
