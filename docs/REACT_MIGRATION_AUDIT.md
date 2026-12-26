@@ -155,3 +155,16 @@ Other HTML files include legacy/test/alternate entry files such as `react.html`,
 ## Working method
 
 For each batch: inspect the legacy behaviour, implement a limited related set of changes, run the build, inspect the diff, test the affected flows safely, fix discovered issues, and only then mark the batch complete. Keep a short record of commits, checks, known gaps, and next tasks here.
+
+
+## Admin batch — shared client integration (in progress)
+
+- [x] Admin Dashboard now imports the shared `src/lib/supabase.js` client instead of creating/falling back to a separate browser-global client.
+- [x] Admin Student Management now imports the same shared client; its runtime no longer writes a duplicate client onto `window`.
+- [x] Both screens now resolve the signed-in user through `supabase.auth.getUser()` rather than the legacy `window.auth.getCurrentUser()` helper.
+- [x] Logout and admin-role/notification/data queries in these two screens use the shared Supabase session/client.
+- [ ] Replace their injected runtime scripts, inline HTML event handlers, and direct DOM mutations with React state and event handlers.
+- [ ] Verify admin dashboard metrics, super-admin-only revenue visibility, notification actions, student search/filter/detail modal, CSV export, and mobile navigation with safe test accounts.
+- [ ] Remove legacy auth scripts from these HTML entries only after every dependent screen has been migrated and verified.
+
+**Batch note:** This is a client/auth dependency reduction, not a completed React rewrite. Existing markup and imperative page behaviour are intentionally preserved in this step. No database, production branch, or deployment changes.
