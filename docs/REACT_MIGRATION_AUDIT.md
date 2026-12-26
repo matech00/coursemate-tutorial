@@ -460,3 +460,13 @@ Commits: `2b4441341e573ad906d6fb2cba02dfd44537adbc`, `6ee6f03505e6b8087e430696cd
 - [ ] Browser-test the admin redirect for each supported account type in the preview environment.
 
 Commit: `bc0d285e9021c8878818745cdde81b0090308ebf` on `react-migration`. No production deployment or account action was performed.
+
+
+### Public redirect and payment entry cleanup — React migration batch
+
+- [x] Removed legacy Supabase CDN, `js/auth.js`, and `js/app.js` includes from the React `admin-redirect.html` and `payment.html` shells.
+- [x] Retained Paystack Inline on `payment.html`; the React Payment Page uses the shared Supabase client and its existing authenticated verification endpoint.
+- [x] Consolidated Admin Redirect onto the shared Supabase client in the previous source change, so these entry shells no longer load a second global client or legacy auth runtime.
+- [ ] Browser-test redirect routing and payment page initialization in preview; do not initiate a live transaction.
+
+Commits: `cfd4f884613858effde71ecc57f43b357823c1c6` and `2317cf807b8ca2ed95bbfc0cf2dbf96e8fe48fd4`, on `react-migration`. No production deployment, payment, email, or database write was performed.
