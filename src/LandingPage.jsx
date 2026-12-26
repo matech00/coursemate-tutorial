@@ -682,13 +682,47 @@ function LandingTestimonials() {
   );
 }
 
+
+function LandingPrograms() {
+  const programs = [
+    { icon: "fa-laptop-code", name: "Computer Science" },
+    { icon: "fa-network-wired", name: "Information Technology" },
+    { icon: "fa-shield-alt", name: "Cyber Security" },
+    { icon: "fa-dna", name: "Biology" },
+    { icon: "fa-calculator", name: "Maths & CS" },
+    { icon: "fa-atom", name: "Physics" },
+    { icon: "fa-bullhorn", name: "Mass Communication" },
+    { icon: "fa-landmark", name: "Political Science" },
+  ];
+  return (
+    <section id="programs" className="py-16 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-3xl mx-auto mb-10 fade-up">
+          <span className="inline-block px-4 py-2 bg-green-50 text-green-700 rounded-full text-sm font-medium mb-4">Our Programs</span>
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">Departments We Cover</h2>
+          <p className="text-lg text-gray-600">We offer tutorial sessions for a wide range of undergraduate programs.</p>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+          {programs.map((program) => (
+            <div key={program.name} className="bg-gray-50 rounded-lg p-4 text-center border border-gray-200 hover:shadow-md transition-all hover:border-primary-500/30 hover-lift">
+              <i className={`fas ${program.icon} text-2xl text-primary-500 mb-2`}></i>
+              <p className="font-medium text-gray-900 text-sm">{program.name}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-center text-sm text-gray-500 mt-4">And more <a href="#feedback" className="text-primary-500 hover:underline">contact us</a> if your department isn't listed.</p>
+      </div>
+    </section>
+  );
+}
+
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const programsMarker = "    <!-- ========== PROGRAMS ========== -->";
+  const faqMarker = "    <!-- ========== FAQ ========== -->";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const programsStart = originalHomepageMarkup.indexOf(programsMarker);
+  const faqStart = originalHomepageMarkup.indexOf(faqMarker);
   const beforeHero = originalHomepageMarkup.slice(0, heroStart);
-  const afterTestimonials = originalHomepageMarkup.slice(programsStart);
+  const afterPrograms = originalHomepageMarkup.slice(faqStart);
   return <>
     <LandingNavigation />
     <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
@@ -699,6 +733,7 @@ export default function LandingPage() {
     <LandingLogbookPromo />
     <LandingBenefits />
     <LandingTestimonials />
-    <div dangerouslySetInnerHTML={{ __html: afterTestimonials }} />
+    <LandingPrograms />
+    <div dangerouslySetInnerHTML={{ __html: afterPrograms }} />
   </>;
 }
