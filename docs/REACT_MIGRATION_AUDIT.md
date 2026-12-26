@@ -362,3 +362,16 @@ Commits: Attendance `f5fd171aa4341a879cba52688332759f25f4f9df`; QR `5560d7aa141d
 - [ ] Browser-test QR generation, image download, native share/fallback, avatar CORS rendering, and mobile card layout.
 
 Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No external share or download was triggered during migration.
+
+
+### Logbook Shop and Cart — React state migration
+
+- [x] Replaced the Shop page's injected HTML, document queries, dynamically-created toast nodes, delegated click handlers, and resize listener with React-rendered JSX and state.
+- [x] Preserved the existing `logbooks` catalogue query/order, product descriptions/prices, cart localStorage key (`logbookCart`), duplicate prevention, add/remove behaviour, instant-buy selection in sessionStorage, and existing page URLs.
+- [x] Replaced Cart's `innerHTML` rendering and document-level click delegation with JSX/state; preserved cart persistence, item removal, totals, empty state, checkout navigation, and role-sensitive navigation links.
+- [x] Kept existing page styles and visual class names; no database/schema/API changes and no orders or payments were initiated.
+- [ ] Build/CI verification for this batch.
+- [ ] Browser verification of catalogue loading, add/remove persistence, instant-buy handoff, cart totals, role navigation, and responsive layout.
+- [ ] Continue with Checkout, Quick Buy, Confirmation, Receipt, and My Orders after inspecting their backend contracts and safe test requirements.
+
+**Status:** Shop and Cart are now state-driven React screens. This is not end-to-end purchase-flow verification.
