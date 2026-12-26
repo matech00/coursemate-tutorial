@@ -77,8 +77,19 @@ export default function StudentAttendance() {
         if (authError) throw authError;
         if (!user) { window.location.href = "/login.html"; return; }
         const { data: student, error: studentError } = await supabase
-          .from("students").select("id").eq("user_id", user.id).single();
-        if (studentError || !student) throw new Error("Student profile not found.");
+          .from("students")
+          .select("id, is_tutorial_student, payment_status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (studentError) throw studentError;
+        if (!student || student.is_tutorial_student !== true) {
+          window.location.href = "/student/logbook/shop.html";
+          return;
+        }
+        if (!["paid", "monthly_active"].includes(student.payment_status)) {
+          window.location.href = "/payment.html";
+          return;
+        }
         const { data, error } = await supabase
           .from("attendance")
           .select("session_date, check_in_time, status")
