@@ -505,3 +505,12 @@ Commit: `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` on `react-migration`. No prod
 - [x] No matches were found in the scanned route components after the Landing Page cleanup. Page-specific browser APIs used for legitimate integrations (for example QR scanning, canvas export, print, and IntersectionObserver animations) still require browser verification.
 - [x] GitHub Actions build for Landing Page commit `14d612b93a168ecc7fe41baf1ed4dbe323f5ad06` completed successfully (run `51985366655`, run 242).
 - [ ] Continue comparing legacy page-specific behaviour and API contracts; a clean source scan does not establish end-to-end parity.
+
+
+### Root and standalone React entry cleanup
+
+- [x] Removed the unused Supabase CDN global from `index.html` and `react.html`; the landing page no longer creates or depends on a global Supabase client.
+- [x] The React application continues to load Supabase through its bundled shared client only where authenticated/data-backed screens require it.
+- [ ] Verify root landing-page load and the optional `react.html` entry in the preview.
+
+Commits: `521c4fe2130905ac4c96281a34ed053e598091e9` and `880df39f9f52151cbf22045396fc242745abda78` on `react-migration`.
