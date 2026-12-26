@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -7,55 +7,6 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
             <h3 id="feedbackModalTitle" class="text-2xl font-bold text-gray-900 mb-2">Message Sent!</h3>
             <p id="feedbackModalMessage" class="text-gray-600 mb-6">Your feedback has been received. We'll get back to you within 24 hours.</p>
             <button onclick="closeFeedbackModal()" class="px-6 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 font-medium transition-all">Got it</button>
-        </div>
-    </div>
-
-    <!-- ========== NAVBAR ========== -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-4 md:px-8">
-        <div class="max-w-7xl w-full mx-auto flex justify-between items-center">
-            <a href="/" class="text-2xl font-bold text-primary-500 flex items-center gap-2">
-                <i class="fas fa-graduation-cap text-2xl"></i>
-                Course<span class="font-light text-gray-600">Mate</span>
-            </a>
-
-            <div class="hidden md:flex items-center gap-6">
-                <a href="#services" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">Services</a>
-                <a href="#about" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">About</a>
-                <a href="#programs" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">Programs</a>
-                <a href="#faq" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">FAQ</a>
-                <a href="#feedback" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">Contact</a>
-                <a href="student/logbook/shop.html" class="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">
-                    <i class="fas fa-book"></i> Logbook
-                </a>
-                <a href="login.html" class="guest-only px-4 py-2 border border-gray-300 rounded-lg hover:border-primary-500 hover:text-primary-500 text-sm font-medium transition-all items-center">Login</a>
-                <a href="register.html?source=tutorial" class="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center">Get Started</a>
-                <a href="student/dashboard.html" class="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center">
-                    <i class="fas fa-tachometer-alt"></i> Dashboard
-                </a>
-            </div>
-
-            <button id="mobileMenuToggle" class="md:hidden text-gray-600 text-2xl hover:text-primary-500 transition">
-                <i class="fas fa-bars"></i>
-            </button>
-        </div>
-    </nav>
-
-    <!-- ========== MOBILE MENU ========== -->
-    <div id="mobileMenu" class="md:hidden hidden bg-white border-b border-gray-200 px-4 py-4 shadow-lg">
-        <div class="flex flex-col gap-4">
-            <a href="#services" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">Services</a>
-            <a href="#about" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">About</a>
-            <a href="#programs" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">Programs</a>
-            <a href="#faq" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">FAQ</a>
-            <a href="#feedback" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">Contact</a>
-            <a href="student/logbook/shop.html" class="text-gray-600 hover:text-primary-500 text-sm font-medium" onclick="closeMobileMenu()">
-                <i class="fas fa-book"></i> Logbook
-            </a>
-            <a href="login.html" class="guest-only px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-center items-center justify-center" onclick="closeMobileMenu()">Login</a>
-            <a href="register.html?source=tutorial" class="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center" onclick="closeMobileMenu()">Get Started</a>
-            <a href="student/dashboard.html" class="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center" onclick="closeMobileMenu()">
-                <i class="fas fa-tachometer-alt"></i> Dashboard
-            </a>
         </div>
     </div>
 
@@ -575,6 +526,48 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 
     <!-- ========== SCRIPTS ========== -->`;
 
+function LandingNavigation() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
+  const links = [
+    ["#services", "Services"],
+    ["#about", "About"],
+    ["#programs", "Programs"],
+    ["#faq", "FAQ"],
+    ["#feedback", "Contact"]
+  ];
+
+  return <>
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-4 md:px-8">
+      <div className="max-w-7xl w-full mx-auto flex justify-between items-center">
+        <a href="/" className="text-2xl font-bold text-primary-500 flex items-center gap-2">
+          <i className="fas fa-graduation-cap text-2xl" />
+          Course<span className="font-light text-gray-600">Mate</span>
+        </a>
+        <div className="hidden md:flex items-center gap-6">
+          {links.map(([href, label]) => <a key={href} href={href} className="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">{label}</a>)}
+          <a href="student/logbook/shop.html" className="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors"><i className="fas fa-book" /> Logbook</a>
+          <a href="login.html" className="guest-only px-4 py-2 border border-gray-300 rounded-lg hover:border-primary-500 hover:text-primary-500 text-sm font-medium transition-all items-center">Login</a>
+          <a href="register.html?source=tutorial" className="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center">Get Started</a>
+          <a href="student/dashboard.html" className="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center"><i className="fas fa-tachometer-alt" /> Dashboard</a>
+        </div>
+        <button type="button" aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)} className="md:hidden text-gray-600 text-2xl hover:text-primary-500 transition">
+          <i className={menuOpen ? "fas fa-times" : "fas fa-bars"} />
+        </button>
+      </div>
+    </nav>
+    <div id="mobileMenu" className={`md:hidden ${menuOpen ? "" : "hidden"} bg-white border-b border-gray-200 px-4 py-4 shadow-lg`}>
+      <div className="flex flex-col gap-4">
+        {links.map(([href, label]) => <a key={href} href={href} onClick={closeMenu} className="text-gray-600 hover:text-primary-500 text-sm font-medium">{label}</a>)}
+        <a href="student/logbook/shop.html" onClick={closeMenu} className="text-gray-600 hover:text-primary-500 text-sm font-medium"><i className="fas fa-book" /> Logbook</a>
+        <a href="login.html" onClick={closeMenu} className="guest-only px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-center items-center justify-center">Login</a>
+        <a href="register.html?source=tutorial" onClick={closeMenu} className="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center">Get Started</a>
+        <a href="student/dashboard.html" onClick={closeMenu} className="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center"><i className="fas fa-tachometer-alt" /> Dashboard</a>
+      </div>
+    </div>
+  </>;
+}
+
 function useOriginalHomepageBehaviour() {
   useEffect(() => {
     const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
@@ -592,18 +585,6 @@ function useOriginalHomepageBehaviour() {
     }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" }) : null;
     document.querySelectorAll(".fade-up").forEach(el => observer ? observer.observe(el) : el.classList.add("visible"));
 
-    const menuButton = document.getElementById("mobileMenuToggle");
-    const menu = document.getElementById("mobileMenu");
-    const closeMenu = () => {
-      menu?.classList.add("hidden");
-      if (menuButton) menuButton.innerHTML = '<i class="fas fa-bars"></i>';
-    };
-    window.closeMobileMenu = closeMenu;
-    const toggleMenu = () => {
-      menu?.classList.toggle("hidden");
-      if (menuButton && menu) menuButton.innerHTML = menu.classList.contains("hidden") ? '<i class="fas fa-bars"></i>' : '<i class="fas fa-times"></i>';
-    };
-    menuButton?.addEventListener("click", toggleMenu);
 
     window.toggleFaq = element => {
       const answer = element.nextElementSibling;
@@ -671,5 +652,5 @@ function useOriginalHomepageBehaviour() {
 
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
+  return <><LandingNavigation /><div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} /></>;
 }
