@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  "https://mbniynyvcxzspjmzgovp.supabase.co",
-  import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6MTc4NTAxNjkxOSwiZXhwIjoyMTAwNTkyOTE5fQ.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA"
-);
+import { supabase } from "./lib/supabase.js";
 
 const styles = `
 :root{--bg:#f9fafb;--card:#fff;--text:#111827;--border:#e5e7eb;--muted:#6b7280;--shadow:0 2px 8px rgba(0,0,0,.02);--hover-bg:#f3f4f6;--primary:#008751;--primary-light:#E8F5E9;--primary-dark:#006d3f}
