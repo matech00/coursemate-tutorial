@@ -1,98 +1,33 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-const STATUS_STEPS = [
-  { code: "accepted", label: "Received", icon: "fa-check" },
-  { code: "processing", label: "Preparing", icon: "fa-cog" },
-  { code: "ready", label: "Ready", icon: "fa-box" },
-  { code: "picked_up", label: "Picked Up", icon: "fa-check-double" }
-];
-const STATUS_LABELS = { accepted:"Order Received", processing:"Being Prepared", ready:"Ready for Pickup", picked_up:"Picked Up" };
-const STATUS_BADGE = { accepted:"badge-accepted", processing:"badge-processing", ready:"badge-ready", picked_up:"badge-picked_up" };
-const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const STATUS_STEPS=[{code:"accepted",label:"Received",icon:"fa-check"},{code:"processing",label:"Preparing",icon:"fa-cog"},{code:"ready",label:"Ready",icon:"fa-box"},{code:"picked_up",label:"Picked Up",icon:"fa-check-double"}];
+const STATUS_LABELS={accepted:"Order Received",processing:"Being Prepared",ready:"Ready for Pickup",picked_up:"Picked Up"};
+const STATUS_BADGE={accepted:"badge-accepted",processing:"badge-processing",ready:"badge-ready",picked_up:"badge-picked_up"};
+const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
+const dateValue=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"---":d.toLocaleDateString();};
+const readOrder=()=>{try{return JSON.parse(sessionStorage.getItem("lastOrder")||"null");}catch{return null;}};
 
-export default function StudentLogbookConfirmation() {
-  useEffect(() => {
-    const el = id => document.getElementById(id);
-    const nav = el("navLinks");
-    const tutorial = localStorage.getItem("isTutorialStudent") === "true";
-    const admin = localStorage.getItem("adminEmail");
-    const mobile = window.innerWidth < 640;
-    let navHtml = "";
-    if (admin) navHtml = '<a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> Admin</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-    else if (tutorial) navHtml = '<a href="../../student/dashboard.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a><a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>' + (!mobile ? '<a href="#" id="logoutLink"><i class="fas fa-sign-out-alt"></i> Logout</a>' : "");
-    else navHtml = '<a href="../../index.html"><i class="fas fa-home"></i> Home</a><a href="shop.html"><i class="fas fa-book"></i> Shop</a><a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a><a href="../../login.html"><i class="fas fa-sign-in-alt"></i> Login</a>';
-    nav.innerHTML = navHtml;
-    const logout = () => { ["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); window.location.href="../../index.html"; };
-    const logoutLink=el("logoutLink"); logoutLink?.addEventListener("click",e=>{e.preventDefault();logout();});
-    const renderTracker = status => {
-      let idx=STATUS_STEPS.findIndex(s=>s.code===status); if(idx<0) idx=0;
-      el("statusTracker").innerHTML=STATUS_STEPS.map((step,i)=>{const cls=i<idx?"done":i===idx?"active":"pending";const icon=i<idx?"fa-check":step.icon;return '<div class="step"><div class="circle '+cls+'"><i class="fas '+icon+'"></i></div><div class="label">'+step.label+'</div></div>';}).join("");
-    };
-    const renderItems = order => {
-      if(!order.logbookName){el("itemsContent").innerHTML='<p style="color:var(--muted);font-size:.9rem;">---</p>';return;}
-      el("itemsContent").innerHTML=order.logbookName.split(" | ").map(name=>'<div class="item-row"><span>'+esc(name)+'</span></div>').join("");
-    };
-    const renderItemsFromDb = order => {
-      const codes=(order.logbook_code||"").split(",").map(x=>x.trim());
-      const names=(order.logbook_name||"").split(" | ");
-      if(!codes[0]) return;
-      el("itemsContent").innerHTML=codes.map((code,i)=>'<div class="item-row"><div><span class="item-code">'+esc(code)+'</span><div class="item-name">'+esc((names[i]||"").replace(code+" - ",""))+'</div></div></div>').join("");
-    };
-    const lookup = async order => {
-      const response=await fetch(window.location.origin+"/api/lookup-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:order.orderNumber,email:order.email})});
-      const payload=await response.json();
-      if(!response.ok||!payload.order) throw new Error(payload.error||"Order could not be verified.");
-      return payload.order;
-    };
-    const loadCurrentOrder = async () => {
-      const raw=sessionStorage.getItem("lastOrder");
-      if(!raw){el("orderNumber").textContent="No order found";renderTracker("accepted");return;}
-      let order;
-      try{order=JSON.parse(raw);}catch{el("orderNumber").textContent="Invalid order data";return;}
-      el("orderNumber").textContent=order.orderNumber||"---";
-      el("studentName").textContent=order.studentName||"---";
-      el("amountPaid").textContent=order.amount?"₦"+Number(order.amount).toLocaleString():"---";
-      el("orderDate").textContent=order.orderDate||new Date().toLocaleDateString();
-      renderItems(order);
-      try{
-        const dbOrder=await lookup(order);
-        if(!["accepted","processing","ready","picked_up"].includes(dbOrder.status)) throw new Error("Payment is not confirmed yet.");
-        const status=dbOrder.status;
-        el("orderStatusBadge").innerHTML='<span class="badge '+(STATUS_BADGE[status]||"badge-accepted")+'">'+esc(STATUS_LABELS[status]||status)+'</span>';
-        renderTracker(status); renderItemsFromDb(dbOrder);
-      }catch(error){console.error("Order lookup error:",error);el("orderStatusBadge").textContent="Confirmation pending";renderTracker("accepted");}
-    };
-    const loadMyOrders = async () => {
-      const raw=sessionStorage.getItem("lastOrder");
-      if(!raw){el("myOrdersContent").innerHTML='<p style="color:var(--muted);text-align:center;font-size:.9rem;">Use your order number and checkout email on the My Orders page to look up an order.</p>';return;}
-      try{
-        const order=JSON.parse(raw), o=await lookup(order), badge=STATUS_BADGE[o.status]||"badge-accepted", label=STATUS_LABELS[o.status]||o.status;
-        el("myOrdersContent").innerHTML='<table class="history-table"><thead><tr><th>Logbook</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody><tr><td data-label="Logbook">'+esc(o.logbook_code||"---")+'</td><td data-label="Amount">₦'+Number(o.amount||0).toLocaleString()+'</td><td data-label="Date">'+(o.order_date?new Date(o.order_date).toLocaleDateString():"---")+'</td><td data-label="Status"><span class="badge '+badge+'">'+esc(label)+'</span></td></tr></tbody></table>';
-      }catch{el("myOrdersContent").innerHTML='<p style="color:var(--muted);text-align:center;font-size:.9rem;">Could not load this order.</p>';}
-    };
-    const openFeedback = () => {
-      el("feedbackModal").classList.add("active");el("feedbackSuccessView").style.display="none";el("feedbackFormView").style.display="block";
-      try{const o=JSON.parse(sessionStorage.getItem("lastOrder")||"{}");if(o.studentName)el("fbName").value=o.studentName;if(o.email)el("fbEmail").value=o.email;}catch{}
-    };
-    const closeFeedback = () => el("feedbackModal").classList.remove("active");
-    const handleFeedback = async event => {
-      event.preventDefault();
-      const name=el("fbName").value.trim(),email=el("fbEmail").value.trim(),subject=el("fbSubject").value.trim(),message=el("fbMessage").value.trim();
-      if(!name||!email||!subject||!message){alert("Please fill in all fields.");return;}
-      try{
-        const response=await fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"feedback",to:"coursematetutorial@gmail.com",full_name:name,email,subject,message})});
-        if(!response.ok) throw new Error("HTTP "+response.status);
-        await response.json();el("feedbackForm").reset();el("feedbackFormView").style.display="none";el("feedbackSuccessView").style.display="block";
-      }catch(error){console.error(error);alert("Failed to send feedback. Try again.");}
-    };
-    const openBtn=el("openFeedbackButton"), closeBtn=el("closeFeedbackButton"), form=el("feedbackForm"), modal=el("feedbackModal");
-    openBtn?.addEventListener("click",openFeedback);closeBtn?.addEventListener("click",closeFeedback);form?.addEventListener("submit",handleFeedback);
-    const backdrop=e=>{if(e.target===modal)closeFeedback();};document.addEventListener("click",backdrop);
-    loadCurrentOrder();loadMyOrders();
-    const interval=window.setInterval(loadCurrentOrder,30000);
-    return ()=>{window.clearInterval(interval);logoutLink?.removeEventListener("click",logout);openBtn?.removeEventListener("click",openFeedback);closeBtn?.removeEventListener("click",closeFeedback);form?.removeEventListener("submit",handleFeedback);document.removeEventListener("click",backdrop);};
-  }, []);
-  return <div className="logbook-confirmation-page"><style>{String.raw`
+export default function StudentLogbookConfirmation(){
+ const [savedOrder]=useState(readOrder);
+ const [order,setOrder]=useState(null);
+ const [status,setStatus]=useState("loading");
+ const [feedbackOpen,setFeedbackOpen]=useState(false);
+ const [feedbackSuccess,setFeedbackSuccess]=useState(false);
+ const [feedbackBusy,setFeedbackBusy]=useState(false);
+ const [feedback,setFeedback]=useState({name:savedOrder?.studentName||"",email:savedOrder?.email||"",subject:"",message:""});
+ const [feedbackError,setFeedbackError]=useState("");
+ const tutorial=localStorage.getItem("isTutorialStudent")==="true",admin=Boolean(localStorage.getItem("adminEmail"));
+ const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
+ const lookup=useCallback(async()=>{
+   if(!savedOrder?.orderNumber||!savedOrder?.email){setStatus("missing");return;}
+   try{const response=await fetch(window.location.origin+"/api/lookup-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:savedOrder.orderNumber,email:savedOrder.email})});const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Order could not be verified.");if(!["accepted","processing","ready","picked_up"].includes(payload.order.status))throw new Error("Payment is not confirmed yet.");setOrder(payload.order);setStatus("success");}
+   catch(error){console.error("Order lookup error:",error);setStatus("pending");}
+ },[savedOrder]);
+ useEffect(()=>{lookup();const timer=window.setInterval(lookup,30000);return()=>window.clearInterval(timer);},[lookup]);
+ const items=order?.logbook_code?(order.logbook_code||"").split(",").map((code,i)=>({code:code.trim(),name:(order.logbook_name||"").split(" | ")[i]||""})):savedOrder?.logbookName?(savedOrder.logbookName||"").split(" | ").map(name=>({name})): [];
+ const stepIndex=Math.max(0,STATUS_STEPS.findIndex(s=>s.code===order?.status));
+ const submitFeedback=async event=>{event.preventDefault();setFeedbackError("");setFeedbackBusy(true);try{const response=await fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"feedback",to:"coursematetutorial@gmail.com",full_name:feedback.name.trim(),email:feedback.email.trim(),subject:feedback.subject.trim(),message:feedback.message.trim()})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Failed to send feedback.");setFeedbackSuccess(true);}catch(error){console.error(error);setFeedbackError(error.message||"Failed to send feedback. Try again.");}finally{setFeedbackBusy(false);}};
+ return <div className="logbook-confirmation-page"><style>{String.raw`
         :root { --bg: #f9fafb; --card: #fff; --text: #111827; --border: #e5e7eb; --muted: #6b7280; --primary: #008751; --primary-light: #E8F5E9; --primary-dark: #006d3f; }
         * { box-sizing: border-box; }
         body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 0; min-height: 100vh; }
@@ -189,82 +124,15 @@ export default function StudentLogbookConfirmation() {
             .actions { flex-direction: column; }
             .actions .btn { width: 100%; justify-content: center; }
         }
-    `}</style><div dangerouslySetInnerHTML={{__html:`
-
-    <nav class="navbar">
-        <a href="../../index.html" class="brand">Course<span>Mate</span></a>
-        <div class="nav-links" id="navLinks"></div>
-    </nav>
-
-    <div class="container">
-
-        <!-- SUCCESS CARD -->
-        <div class="card">
-            <div class="success-icon"><i class="fas fa-check-circle"></i></div>
-            <h1>Order Confirmed</h1>
-            <p class="subtitle">Your logbook order has been placed successfully.</p>
-
-            <div class="order-details">
-                <div class="row"><span class="label">Order Number</span><span class="value" id="orderNumber">---</span></div>
-                <div class="row"><span class="label">Student Name</span><span class="value" id="studentName">---</span></div>
-                <div class="row"><span class="label">Amount Paid</span><span class="value" id="amountPaid">---</span></div>
-                <div class="row"><span class="label">Order Date</span><span class="value" id="orderDate">---</span></div>
-                <div class="row"><span class="label">Status</span><span class="value" id="orderStatusBadge">---</span></div>
-            </div>
-
-            <!-- ITEMS LIST -->
-            <div class="items-section" id="itemsSection">
-                <div class="items-title">Items Ordered</div>
-                <div id="itemsContent"><p style="color: var(--muted); font-size: 0.9rem;">Loading...</p></div>
-            </div>
-
-            <h3 class="section-title" style="margin-top: 1.5rem;"><i class="fas fa-stream"></i> Order Progress</h3>
-            <div class="status-steps" id="statusTracker"></div>
-
-            <div class="actions">
-                <a href="my-orders.html" class="btn btn-primary"><i class="fas fa-list"></i> View All My Orders</a>
-                <button id="openFeedbackButton" class="btn btn-outline"><i class="fas fa-comment-dots"></i> Send Feedback</button>
-            </div>
-        </div>
-
-        <!-- MY ORDERS -->
-        <div class="card">
-            <h3 class="section-title"><i class="fas fa-history"></i> My Orders</h3>
-            <div id="myOrdersContent">
-                <p style="color: var(--muted); text-align: center; padding: 1rem; font-size: 0.9rem;">Loading your order history...</p>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- FEEDBACK MODAL -->
-    <div id="feedbackModal" class="modal-overlay">
-        <div class="modal-content">
-            <div id="feedbackSuccessView" style="display: none; text-align: center;">
-                <div style="width: 60px; height: 60px; background: #dcfce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; color: #16a34a;">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-                <h2 style="justify-content: center;">Message Sent</h2>
-                <p style="color: var(--muted); font-size: 0.9rem;">We will get back to you within 24 hours.</p>
-                <button type="button" id="closeFeedbackButton" class="btn btn-primary" style="margin-top: 1rem;">Close</button>
-            </div>
-            <div id="feedbackFormView">
-                <h2><i class="fas fa-comment-dots"></i> Send Feedback</h2>
-                <p style="color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem 0;">Have a question or issue? Send us a message.</p>
-                <form id="feedbackForm" >
-                    <div class="form-group"><label>Full Name *</label><input type="text" id="fbName" required /></div>
-                    <div class="form-group"><label>Email *</label><input type="email" id="fbEmail" required /></div>
-                    <div class="form-group"><label>Subject *</label><input type="text" id="fbSubject" required /></div>
-                    <div class="form-group"><label>Message *</label><textarea id="fbMessage" required></textarea></div>
-                    <div class="modal-actions">
-                        <button type="button" onclick="closeFeedbackModal()" class="btn btn-outline btn-sm">Cancel</button>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-paper-plane"></i> Send</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    
-`}} /></div>;
+    `}</style>
+ <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{admin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="shop.html"><i className="fas fa-book"/> Shop</a></>:tutorial?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button className="btn btn-outline btn-sm" type="button" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a></>}</div></nav>
+ <div className="container"><div className="card"><div className="success-icon"><i className="fas fa-check-circle"/></div><h1>Order Confirmed</h1><p className="subtitle">Your logbook order has been placed successfully.</p>
+ <div className="order-details">{[["Order Number",savedOrder?.orderNumber||"---"],["Student Name",savedOrder?.studentName||"---"],["Amount Paid",savedOrder?.amount?money(savedOrder.amount):"---"],["Order Date",savedOrder?.orderDate||"---"],["Status",status==="success"?(STATUS_LABELS[order.status]||order.status):status==="pending"?"Confirmation pending":"Verifying..."]].map(([label,value])=><div className="row" key={label}><span className="label">{label}</span><span className="value">{value}</span></div>)}</div>
+ <div className="items-section"><div className="items-title">Items Ordered</div>{items.length?items.map((item,i)=><div className="item-row" key={item.code||i}><div>{item.code&&<span className="item-code">{item.code}</span>}<div className="item-name">{item.name}</div></div></div>):<p style={{color:"var(--muted)",fontSize:".9rem"}}>---</p>}</div>
+ <h3 className="section-title" style={{marginTop:"1.5rem"}}><i className="fas fa-stream"/> Order Progress</h3><div className="status-steps">{STATUS_STEPS.map((step,i)=><div className="step" key={step.code}><div className={"circle "+(status==="success"?(i<stepIndex?"done":i===stepIndex?"active":"pending"):"pending")}><i className={"fas "+(status==="success"&&i<stepIndex?"fa-check":step.icon)}/></div><div className="label">{step.label}</div></div>)}</div>
+ {status==="pending"&&<p role="status" style={{color:"#92400e",textAlign:"center"}}>We are still confirming this order. Please refresh or check My Orders shortly.</p>}
+ <div className="actions"><a href="my-orders.html" className="btn btn-primary"><i className="fas fa-list"/> View All My Orders</a><button type="button" className="btn btn-outline" onClick={()=>{setFeedbackOpen(true);setFeedbackSuccess(false);}}><i className="fas fa-comment-dots"/> Send Feedback</button></div></div>
+ <div className="card"><h3 className="section-title"><i className="fas fa-history"/> My Orders</h3>{status==="loading"?<p style={{textAlign:"center",color:"var(--muted)"}}>Loading your order history...</p>:status==="success"?<div className="history-table-wrap"><table className="history-table"><thead><tr><th>Logbook</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody><tr><td>{order.logbook_code||"---"}</td><td>{money(order.amount)}</td><td>{dateValue(order.order_date)}</td><td><span className={"badge "+(STATUS_BADGE[order.status]||"badge-accepted")}>{STATUS_LABELS[order.status]||order.status}</span></td></tr></tbody></table></div>:<p style={{textAlign:"center",color:"var(--muted)"}}>Use your order number and checkout email on the My Orders page to look up an order.</p>}</div></div>
+ {feedbackOpen&&<div className="modal-overlay active" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setFeedbackOpen(false);}}><div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="feedback-title">{feedbackSuccess?<div style={{textAlign:"center"}}><div className="success-icon"><i className="fas fa-check-circle"/></div><h2 id="feedback-title" style={{justifyContent:"center"}}>Message Sent</h2><p style={{color:"var(--muted)",fontSize:".9rem"}}>We will get back to you within 24 hours.</p><button type="button" className="btn btn-primary" onClick={()=>setFeedbackOpen(false)}>Close</button></div>:<><h2 id="feedback-title"><i className="fas fa-comment-dots"/> Send Feedback</h2><p style={{color:"var(--muted)",fontSize:".85rem"}}>Have a question or issue? Send us a message.</p><form onSubmit={submitFeedback}>{[["name","Full Name","text"],["email","Email","email"],["subject","Subject","text"]].map(([key,label,type])=><div className="form-group" key={key}><label htmlFor={"fb-"+key}>{label} *</label><input id={"fb-"+key} type={type} required value={feedback[key]} onChange={e=>setFeedback(old=>({...old,[key]:e.target.value}))}/></div>)}<div className="form-group"><label htmlFor="fb-message">Message *</label><textarea id="fb-message" required value={feedback.message} onChange={e=>setFeedback(old=>({...old,message:e.target.value}))}/></div>{feedbackError&&<p role="alert" style={{color:"#dc2626"}}>{feedbackError}</p>}<div className="modal-actions"><button type="button" className="btn btn-outline btn-sm" onClick={()=>setFeedbackOpen(false)}>Cancel</button><button type="submit" className="btn btn-primary btn-sm" disabled={feedbackBusy}>{feedbackBusy?"Sending...":"Send"}</button></div></form></>}</div></div>}
+ </div>;
 }
