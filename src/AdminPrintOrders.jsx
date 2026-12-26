@@ -34,8 +34,8 @@ export default function AdminPrintOrders() {
    if(!user) throw new Error("Please sign in again.");
    const {data:profile,error:profileError}=await supabase.from("admins").select("role,email").eq("user_id",user.id).single();
    if(profileError) throw profileError;
-   if(profile?.role!=="super_admin") throw new Error("Super Admin access is required.");
-   setIsSuperAdmin(true); setAdminEmail(profile.email || user.email || "");
+   if(!["admin","super_admin"].includes(profile?.role)) throw new Error("Administrator access is required.");
+   setIsSuperAdmin(profile.role === "super_admin"); setAdminEmail(profile.email || user.email || "");
    const [a,b,c,d,e]=await Promise.all([
     supabase.from("logbook_orders").select("*").eq("status","accepted").eq("order_type","normal").order("order_date",{ascending:false}),
     supabase.from("logbook_orders").select("*").eq("status","processing").eq("order_type","normal").order("order_date",{ascending:false}),
@@ -95,7 +95,7 @@ export default function AdminPrintOrders() {
   setPickup(null);setMatric("");
  };
  const action=(order)=>setConfirm({order,title:"Confirm action",message:"Continue with this order?"});
- const deleteButton=(order)=><button className="btn btn-danger btn-sm" disabled={busy} onClick={()=>{setDeleteText("");setConfirm({order,delete:true,title:"Delete order",message:"Type DELETE to permanently remove this order."});}}>Delete</button>;
+ const deleteButton=(order)=>!isSuperAdmin?null:<button className="btn btn-danger btn-sm" disabled={busy} onClick={()=>{setDeleteText("");setConfirm({order,delete:true,title:"Delete order",message:"Type DELETE to permanently remove this order."});}}>Delete</button>;
  const renderRows=()=>visible.length===0?<div className="empty-state">No orders found.</div>:<div className="table-wrap"><table><thead><tr>{(tab==="instant"?["Instant ID","Buyer","Logbook","Seller","Amount","Status","Action"]:tab==="completed"?["Order","Student","Logbook","Printed by","Status","Action"]:["Order","Student","Logbook","Level / Group","Date","Action"]).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(o=><tr key={o.order_number}>
   <td data-label="Order"><strong>{o.order_number}</strong></td>
   <td data-label="Student"><strong>{o.student_name||"—"}</strong><small>{tab==="instant"?(o.email||""):(o.matric_number||"")}</small></td>
