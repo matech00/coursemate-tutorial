@@ -19,6 +19,7 @@ import AdminDashboard from "./AdminDashboard.jsx";
 import AdminStudents from "./AdminStudents.jsx";
 import AdminPayments from "./AdminPayments.jsx";
 import AdminAttendance from "./AdminAttendance.jsx";
+import AdminAnalytics from "./AdminAnalytics.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -711,6 +712,7 @@ export default function App() {
   if (path.endsWith("/admin/students.html")) return <AdminStudents />;
   if (path.endsWith("/admin/payments.html")) return <AdminPayments />;
   if (path.endsWith("/admin/attendance.html")) return <AdminAttendance />;
+  if (path.endsWith("/admin/analytics.html")) return <AdminAnalytics />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
