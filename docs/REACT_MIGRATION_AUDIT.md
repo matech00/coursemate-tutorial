@@ -520,3 +520,17 @@ Commits: `521c4fe2130905ac4c96281a34ed053e598091e9` and `880df39f9f52151cbf22045
 
 - [x] GitHub Actions build passed after removing the unused Supabase CDN from `index.html` and `react.html` (run `51985504576`, run 246; the build includes the landing-page React cleanup).
 - [ ] Browser preview verification remains outstanding because Vercel's preview build limit has not cleared.
+
+
+### Authentication and onboarding parity review — 26 December 2026
+
+- [x] Compared React login, registration, complete-profile, and Google callback flows against the production-branch legacy pages and `js/auth.js`.
+- [x] Main login routing order is preserved: administrator, Instant Seller, then student; tutorial students route by payment status and logbook-only buyers route to the shop.
+- [x] React registration explicitly writes `is_tutorial_student` for tutorial and logbook-only accounts. The legacy `signUpStudent` helper calculated this flag but omitted it from the student insert payload; React removes that ambiguity without a schema change.
+- [x] Google callback and Complete Profile retain the existing `/api/complete-student-profile` request contract and payment/dashboard continuation.
+- [ ] Browser-test normal email tutorial registration (payment next, not Complete Profile), logbook-only registration (shop next), and new Google OAuth registration (Complete Profile).
+- [ ] Browser-test existing-account paths: logbook buyer enrolling in tutorials, paid tutorial student, pending/expired tutorial student, administrator, and Instant Seller.
+- [ ] Review fail-closed handling of Supabase role/profile lookup errors. Keep safer fail-closed behavior unless controlled tests expose a compatibility issue; do not weaken authorization checks to mimic legacy error handling.
+- [ ] Confirm unsupported `source` query values. Legacy treats only `source=tutorial` as tutorial enrollment; React treats every value except `source=logbook` as tutorial enrollment. Supported links use `tutorial` and `logbook`.
+
+No credentials were exposed, accounts created, OAuth sign-ins initiated, payments, emails, or database writes performed during this source comparison.
