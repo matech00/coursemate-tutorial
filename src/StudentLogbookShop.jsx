@@ -1,178 +1,25 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 
 const CART_KEY = "logbookCart";
-
-function readCart() {
-  try { return JSON.parse(localStorage.getItem(CART_KEY) || "[]"); }
-  catch { return []; }
-}
+const readCart = () => { try { const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]"); return Array.isArray(value)?value:[]; } catch { return []; } };
+const money = value => "₦" + Number(value||0).toLocaleString("en-NG");
 
 export default function StudentLogbookShop() {
-  useEffect(() => {
-    let active = true;
-    const byId = (id) => document.getElementById(id);
-    const saveCart = (cart) => localStorage.setItem(CART_KEY, JSON.stringify(cart));
-    const showToast = (message, type = "info") => {
-      const container = byId("toastContainer");
-      if (!container) return;
-      const toast = document.createElement("div");
-      toast.className = "toast " + type;
-      const icons = { success: "fa-check-circle", error: "fa-exclamation-circle", warning: "fa-exclamation-triangle", info: "fa-info-circle" };
-      const icon = document.createElement("i");
-      icon.className = "fas " + (icons[type] || icons.info);
-      icon.style.color = "var(--primary)";
-      const text = document.createElement("span");
-      text.style.flex = "1";
-      text.textContent = message;
-      const close = document.createElement("button");
-      close.className = "toast-close";
-      close.textContent = "×";
-      close.addEventListener("click", () => toast.remove());
-      toast.append(icon, text, close);
-      container.appendChild(toast);
-      window.setTimeout(() => toast.isConnected && toast.remove(), 3500);
-    };
-    const updateNavbarBadge = () => {
-      const badge = byId("navCartBadge");
-      if (!badge) return;
-      const count = readCart().length;
-      badge.textContent = count;
-      badge.classList.toggle("hidden-badge", count === 0);
-    };
-    const updateCartUI = () => {
-      const cart = readCart();
-      const floating = byId("floatingCart");
-      const floatingCount = byId("floatingCartCount");
-      if (floating) floating.classList.toggle("visible", cart.length > 0);
-      if (floatingCount) floatingCount.textContent = cart.length;
-      updateNavbarBadge();
-      document.querySelectorAll(".logbook-card").forEach((card) => {
-        const button = card.querySelector(".btn-cart");
-        if (!button) return;
-        const inCart = cart.some((item) => item.code === card.dataset.code);
-        button.classList.toggle("in-cart", inCart);
-        button.innerHTML = inCart ? '<i class="fas fa-check"></i> In Cart' : '<i class="fas fa-cart-plus"></i> Add to Cart';
-      });
-    };
-    const addToCart = (code, name, price) => {
-      const cart = readCart();
-      if (cart.some((item) => item.code === code)) {
-        showToast("Already in cart", "info");
-        return;
-      }
-      cart.push({ code, name, price });
-      saveCart(cart);
-      updateCartUI();
-      showToast(name + " added to cart", "success");
-    };
-    const removeFromCart = (code) => {
-      saveCart(readCart().filter((item) => item.code !== code));
-      updateCartUI();
-    };
-    const renderNavbar = () => {
-      const navLinks = byId("navLinks");
-      if (!navLinks) return;
-      const isTutorialStudent = localStorage.getItem("isTutorialStudent") === "true";
-      const adminEmail = localStorage.getItem("adminEmail");
-      const isMobile = window.innerWidth < 640;
-      let markup = "";
-      if (adminEmail) {
-        markup += '<a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> Admin</a>';
-        markup += '<a href="/admin/print-orders.html"><i class="fas fa-print"></i> Print Queue</a>';
-        markup += '<a href="#" data-shop-logout><i class="fas fa-sign-out-alt"></i> Logout</a>';
-      } else if (isTutorialStudent) {
-        markup += '<a href="../../student/dashboard.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a>';
-        markup += '<a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-        markup += '<a href="cart.html" class="cart-link"><i class="fas fa-shopping-cart"></i> Cart <span class="cart-badge hidden-badge" id="navCartBadge">0</span></a>';
-        markup += '<a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>';
-        if (!isMobile) markup += '<a href="#" data-shop-logout><i class="fas fa-sign-out-alt"></i> Logout</a>';
-      } else {
-        markup += '<a href="../../index.html"><i class="fas fa-home"></i> Home</a>';
-        markup += '<a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-        markup += '<a href="cart.html" class="cart-link"><i class="fas fa-shopping-cart"></i> Cart <span class="cart-badge hidden-badge" id="navCartBadge">0</span></a>';
-        markup += '<a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>';
-        markup += '<a href="../../login.html"><i class="fas fa-sign-in-alt"></i> Login</a>';
-        if (!isMobile) markup += '<a href="../../register.html"><i class="fas fa-user-plus"></i> Register</a>';
-      }
-      navLinks.innerHTML = markup;
-    };
-    const loadLogbooks = async () => {
-      try {
-        const { data, error } = await supabase.from("logbooks").select("*").order("code");
-        if (error) throw error;
-        if (!active) return;
-        const loading = byId("loadingState");
-        const grid = byId("logbookGrid");
-        if (!data || data.length === 0) {
-          loading.innerHTML = '<p style="color: var(--muted);">No logbooks available.</p>';
-          return;
-        }
-        grid.innerHTML = data.map((book) => {
-          const code = String(book.code || "");
-          const name = String(book.name || "");
-          const price = Number(book.price || 0);
-          const description = book.description || "Official practical logbook. Order for 48-hour delivery or buy instantly for pickup.";
-          const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-          return '<div class="logbook-card" data-code="' + escape(code) + '">' +
-            '<div class="course-code">' + escape(code) + '</div>' +
-            '<div class="course-name">' + escape(name) + '</div>' +
-            '<p class="description">' + escape(description) + '</p>' +
-            '<div class="price-row"><span class="price">₦' + price.toLocaleString() + '</span><span class="price-note">one-time</span></div>' +
-            '<button type="button" class="btn btn-cart" data-cart-code="' + escape(code) + '"><i class="fas fa-cart-plus"></i> Add to Cart</button>' +
-            '<button type="button" class="btn btn-instant" data-buy-code="' + escape(code) + '"><i class="fas fa-bolt"></i> Buy Instant</button>' +
-          '</div>';
-        }).join("");
-        loading.classList.add("hidden");
-        grid.classList.remove("hidden");
-        updateCartUI();
-        grid.querySelectorAll("[data-cart-code]").forEach((button) => button.addEventListener("click", () => {
-          const book = data.find((item) => String(item.code) === button.dataset.cartCode);
-          if (!book) return;
-          if (button.classList.contains("in-cart")) {
-            removeFromCart(String(book.code));
-            showToast(book.name + " removed from cart", "warning");
-          } else addToCart(String(book.code), book.name || "", Number(book.price || 0));
-        }));
-        grid.querySelectorAll("[data-buy-code]").forEach((button) => button.addEventListener("click", () => {
-          const book = data.find((item) => String(item.code) === button.dataset.buyCode);
-          if (!book) return;
-          sessionStorage.setItem("selectedLogbook", JSON.stringify({ code: book.code, name: book.name, price: Number(book.price || 0) }));
-          window.location.href = "quick-buy.html";
-        }));
-      } catch (error) {
-        console.error("Load error:", error);
-        if (active && byId("loadingState")) byId("loadingState").innerHTML = '<p style="color: #dc2626;">Failed to load logbooks.</p>';
-      }
-    };
-    const logout = () => {
-      ["studentEmail", "studentName", "isTutorialStudent", "adminEmail"].forEach((key) => localStorage.removeItem(key));
-      sessionStorage.clear();
-      window.location.href = "../../index.html";
-    };
-    const goToCart = () => { window.location.href = "cart.html"; };
-    const handleResize = () => renderNavbar();
-    const handleClick = (event) => {
-      if (event.target.closest("[data-shop-logout]")) {
-        event.preventDefault();
-        logout();
-      }
-      if (event.target.closest("#floatingCart")) goToCart();
-    };
-    window.addEventListener("resize", handleResize);
-    document.addEventListener("click", handleClick);
-    renderNavbar();
-    loadLogbooks();
-    return () => {
-      active = false;
-      window.removeEventListener("resize", handleResize);
-      document.removeEventListener("click", handleClick);
-    };
-  }, []);
-
-  return (
-    <div className="logbook-shop-page">
-      <style>{String.raw`
+  const [books,setBooks]=useState([]);
+  const [cart,setCart]=useState(readCart);
+  const [status,setStatus]=useState("loading");
+  const [toast,setToast]=useState(null);
+  useEffect(()=>{ let active=true; supabase.from("logbooks").select("*").order("code").then(({data,error})=>{if(!active)return;if(error){console.error("Load error:",error);setStatus("error");return;}setBooks(data||[]);setStatus(data?.length?"ready":"empty");}); return()=>{active=false;}; },[]);
+  useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(null),3500);return()=>window.clearTimeout(timer);},[toast]);
+  const saveCart=next=>{localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
+  const toggleCart=book=>{const code=String(book.code);if(cart.some(item=>String(item.code)===code)){saveCart(cart.filter(item=>String(item.code)!==code));setToast({message:(book.name||code)+" removed from cart",type:"warning"});}else{saveCart([...cart,{code,name:book.name||"",price:Number(book.price||0)}]);setToast({message:(book.name||code)+" added to cart",type:"success"});}};
+  const instantBuy=book=>{sessionStorage.setItem("selectedLogbook",JSON.stringify({code:book.code,name:book.name,price:Number(book.price||0)}));window.location.href="quick-buy.html";};
+  const isAdmin=Boolean(localStorage.getItem("adminEmail"));
+  const isStudent=localStorage.getItem("isTutorialStudent")==="true";
+  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(key=>localStorage.removeItem(key));sessionStorage.clear();window.location.href="../../index.html";};
+  return <div className="logbook-shop-page">
+    <style>{String.raw`
         :root { --bg: #f9fafb; --card: #fff; --text: #111827; --border: #e5e7eb; --muted: #6b7280; --primary: #008751; --primary-light: #E8F5E9; --primary-dark: #006d3f; }
         * { box-sizing: border-box; }
         body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 0; min-height: 100vh; }
@@ -311,33 +158,16 @@ export default function StudentLogbookShop() {
             .logbook-card { padding: 1.25rem; }
         }
     `}</style>
-      <div dangerouslySetInnerHTML={{ __html: `<nav class="navbar">
-        <a href="../../index.html" class="brand">Course<span>Mate</span></a>
-        <div class="nav-links" id="navLinks"></div>
-    </nav>
-
-    <div id="toastContainer" class="toast-container"></div>
-
-    <div class="container">
-        <div class="page-header">
-            <h1>Practical Logbooks</h1>
-            <p>Add items to cart and checkout together, or buy instantly for pickup.</p>
-        </div>
-
-        <div id="loadingState" style="text-align: center; padding: 3rem 0;">
-            <div class="loader"></div>
-            <p style="color: var(--muted); margin-top: 0.5rem;">Loading available logbooks...</p>
-        </div>
-
-        <div id="logbookGrid" class="logbook-grid hidden"></div>
+    <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">
+      {isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cart.length?"":"hidden-badge"}`}>{cart.length}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cart.length?"":"hidden-badge"}`}>{cart.length}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
+    </div></nav>
+    {toast&&<div className="toast-container"><div className={`toast ${toast.type}`}><i className="fas fa-info-circle"/><span style={{flex:1}}>{toast.message}</span><button className="toast-close" onClick={()=>setToast(null)} aria-label="Close">×</button></div></div>}
+    <div className="container"><div className="page-header"><h1>Practical Logbooks</h1><p>Add items to cart and checkout together, or buy instantly for pickup.</p></div>
+      {status==="loading"&&<div style={{textAlign:"center",padding:"3rem 0"}}><div className="loader"/><p style={{color:"var(--muted)",marginTop:".5rem"}}>Loading available logbooks...</p></div>}
+      {status==="error"&&<p style={{color:"#dc2626",textAlign:"center"}}>Failed to load logbooks.</p>}
+      {status==="empty"&&<p style={{color:"var(--muted)",textAlign:"center"}}>No logbooks available.</p>}
+      {status==="ready"&&<div className="logbook-grid">{books.map(book=>{const inCart=cart.some(item=>String(item.code)===String(book.code));return <div className="logbook-card" key={book.code}><div className="course-code">{book.code}</div><div className="course-name">{book.name}</div><p className="description">{book.description||"Official practical logbook. Order for 48-hour delivery or buy instantly for pickup."}</p><div className="price-row"><span className="price">{money(book.price)}</span><span className="price-note">one-time</span></div><button type="button" className={`btn btn-cart ${inCart?"in-cart":""}`} onClick={()=>toggleCart(book)}><i className={`fas ${inCart?"fa-check":"fa-cart-plus"}`}/>{inCart?"In Cart":"Add to Cart"}</button><button type="button" className="btn btn-instant" onClick={()=>instantBuy(book)}><i className="fas fa-bolt"/> Buy Instant</button></div>;})}</div>}
     </div>
-
-    <!-- Floating Cart Button -->
-    <button id="floatingCart" class="floating-cart" >
-        <i class="fas fa-shopping-cart"></i>
-        <span>View Cart</span>
-        <span class="badge" id="floatingCartCount">0</span>
-    </button>` }} />
-    </div>
-  );
+    {cart.length>0&&<button type="button" className="floating-cart visible" onClick={()=>window.location.href="cart.html"}><i className="fas fa-shopping-cart"/><span>View Cart</span><span className="badge">{cart.length}</span></button>}
+  </div>;
 }
