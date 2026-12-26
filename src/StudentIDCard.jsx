@@ -94,8 +94,16 @@ export default function StudentIDCard() {
         if (authError) throw authError;
         if (!user) { window.location.href = "../login.html"; return; }
         const { data, error: studentError } = await supabase
-          .from("students").select("*").eq("user_id", user.id).single();
-        if (studentError || !data) throw new Error("Student record not found.");
+          .from("students").select("*").eq("user_id", user.id).maybeSingle();
+        if (studentError) throw studentError;
+        if (!data || data.is_tutorial_student !== true) {
+          window.location.replace("/student/logbook/shop.html");
+          return;
+        }
+        if (!["paid", "monthly_active"].includes(data.payment_status)) {
+          window.location.replace("/payment.html");
+          return;
+        }
         if (active) setStudent(data);
       } catch (err) {
         if (active) setError(err.message || "Failed to load ID card.");
