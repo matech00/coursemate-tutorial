@@ -668,7 +668,7 @@ const pageRuntime = String.raw`// ==============================================
                 const user = await getCurrentUser();
                 if (!user) return;
 
-                const { data, error } = await supabase
+                const { data, error } = await supabaseClient
                     .from('admins')
                     .select('role')
                     .eq('user_id', user.id)
