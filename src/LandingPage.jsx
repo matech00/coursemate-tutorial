@@ -839,11 +839,11 @@ function LandingFooter() {
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
   const scriptsMarker = "    <!-- ========== SCRIPTS ========== -->";
-  const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
   const scriptsStart = originalHomepageMarkup.indexOf(scriptsMarker);
   const afterFooter = originalHomepageMarkup.slice(scriptsStart);
   return <>
     <LandingNavigation />
+    <LandingHero />
     <LandingStats />
     <LandingServices />
     <LandingAbout />
