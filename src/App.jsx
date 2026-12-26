@@ -54,7 +54,7 @@ export default function App() {
   if (path.endsWith("/admin/analytics.html")) return <AdminAccessGuard><AdminAnalytics /></AdminAccessGuard>;
   if (path.endsWith("/admin/announcements.html")) return <AdminAccessGuard><AdminAnnouncements /></AdminAccessGuard>;
   if (path.endsWith("/admin/flyer.html")) return <AdminAccessGuard><AdminFlyer /></AdminAccessGuard>;
-  if (path.endsWith("/admin/print-orders.html")) return <AdminAccessGuard requiredRole="super_admin"><AdminPrintOrders /></AdminAccessGuard>;
+  if (path.endsWith("/admin/print-orders.html")) return <AdminAccessGuard><AdminPrintOrders /></AdminAccessGuard>;
   if (path.endsWith("/admin/seller-dashboard.html")) return <AdminSellerDashboard />;
   if (path.endsWith("/admin/super-settings.html")) return <AdminAccessGuard requiredRole="super_admin"><AdminSuperSettings /></AdminAccessGuard>;
   if (path.endsWith("/payment.html")) return <PaymentPage />;
