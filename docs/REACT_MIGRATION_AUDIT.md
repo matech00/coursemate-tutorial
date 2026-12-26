@@ -289,3 +289,14 @@ Commits: PDF template extraction 9c9a87530e483186db07976af879b28401a87918; React
 - [ ] Verify department/program CRUD, settings persistence, admin/seller editing, notification display, profile update, mobile sidebar, and each maintenance confirmation without executing destructive operations.
 
 Commit: Super Admin Settings React migration 6f49ef4ae04a3835a60099d7854d353d63be1a23, followed by the program selector correction, on react-migration.
+
+
+### Instant Seller Dashboard — React state migration (browser verification pending)
+
+- [x] Replaced injected markup, dynamically appended imperative script, and inline global handlers with React-rendered sales table, statistics, confirmation modal, and state-driven refresh/toasts.
+- [x] Preserved seller authentication through Supabase, seller identity lookup from sellers by authenticated user_id, and order filtering by referrer_code for paid_instant and collected statuses.
+- [x] Preserved sales count, total amount, handed-over count, pending count, buyer/order/course details, and the existing authenticated POST to /api/seller-handover.
+- [x] Preserved sign-out and legacy seller/student/admin local-session cleanup.
+- [ ] Browser-test seller authentication, empty and populated sales views, totals, responsive table, and handover against safe test data. No handover request was sent during migration.
+
+Commit: b2bb7dae96736268e9890c247c5432c24a29cf9e on react-migration.
