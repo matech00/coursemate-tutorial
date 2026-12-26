@@ -429,3 +429,14 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [ ] GitHub Actions build verification is pending; Vercel preview deployment remains paused due to the reported build-rate limit.
 
 Commits: Payment Page React conversion `af5271d55ce79c2192e85ab0893b334a0036f945`; authenticated history-guard correction `5685f9ccbe2077eb912e3078ccc89e4f632886be`, on `react-migration`. No production merge, production deployment, database schema change, or real transaction was performed.
+
+
+### Admin HTML entry cleanup — React migration batch
+
+- [x] Removed the legacy Supabase CDN bootstrap and legacy `js/auth.js` / `js/app.js` runtime includes from the nine migrated admin HTML entry files (dashboard, students, payments, attendance, analytics, announcements, print orders, settings, and super-settings).
+- [x] Confirmed the corresponding React admin components use the shared React-side Supabase client and React access guard rather than the removed legacy globals.
+- [x] Retained page-specific third-party dependencies still used by React components: html5-qrcode on Admin Attendance, html2canvas/jsPDF on Flyer, and pdf-lib on Print Orders. Tailwind and Font Awesome assets remain.
+- [ ] Verify all nine entry routes load and authenticate correctly in a browser preview; verify QR scanner and PDF features after the legacy scripts are removed.
+- [ ] Confirm the GitHub Actions build for the latest cleanup commit before treating this batch as build-verified.
+
+Commits: admin entry cleanup commits are on `react-migration`, latest `4b64257b4d86a3ac7db7241272aad26419990026`. No production branch change, deployment, payment, email, or database modification was performed.
