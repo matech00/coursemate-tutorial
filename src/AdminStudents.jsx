@@ -646,16 +646,16 @@ const pageRuntime = String.raw`// ==============================================
         // LOGOUT
         // ============================================================
         window.handleLogout = async function() {
-            try { await supabase.auth.signOut(); window.location.href = '../login.html'; }
+            try { await window.courseMateSupabase.auth.signOut(); window.location.href = '../login.html'; }
             catch (e) { window.location.href = '../login.html'; }
         };
 
         // ============================================================
         // SUPABASE CLIENT
         // ============================================================
-        const supabaseClient = supabase;
+        const supabaseClient = window.courseMateSupabase;
         async function getCurrentUser() {
-            const { data, error } = await supabase.auth.getUser();
+            const { data, error } = await window.courseMateSupabase.auth.getUser();
             if (error) throw error;
             return data?.user || null;
         }
@@ -968,10 +968,14 @@ export default function AdminStudents() {
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
+    window.courseMateSupabase = supabase;
     const script = document.createElement("script");
     script.text = pageRuntime;
     document.body.appendChild(script);
-    return () => { script.remove(); };
+    return () => {
+      script.remove();
+      if (window.courseMateSupabase === supabase) delete window.courseMateSupabase;
+    };
   }, []);
   return <>
     <style>{pageStyles}</style>
