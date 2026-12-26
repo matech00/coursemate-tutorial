@@ -546,49 +546,6 @@ function useOriginalHomepageBehaviour() {
     const firstFaq = document.querySelector(".faq-question");
     if (firstFaq) window.toggleFaq(firstFaq);
 
-    const openFeedbackModal = type => {
-      const modal = document.getElementById("feedbackModal");
-      const title = document.getElementById("feedbackModalTitle");
-      const message = document.getElementById("feedbackModalMessage");
-      const icon = document.getElementById("modalIcon");
-      if (!modal || !title || !message || !icon) return;
-      const success = type === "success";
-      title.textContent = success ? "Message Sent!" : "Something Went Wrong";
-      message.textContent = success ? "Your feedback has been received. We'll get back to you within 24 hours." : "Please try again later. If the issue persists, contact support.";
-      icon.className = "icon-circle " + (success ? "success" : "error");
-      icon.innerHTML = success ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-exclamation-triangle"></i>';
-      modal.classList.add("active");
-    };
-    window.closeFeedbackModal = () => document.getElementById("feedbackModal")?.classList.remove("active");
-    const closeBackdrop = event => {
-      if (event.target === document.getElementById("feedbackModal")) window.closeFeedbackModal();
-    };
-    document.addEventListener("click", closeBackdrop);
-
-    window.handleFeedback = async event => {
-      event.preventDefault();
-      const val = id => document.getElementById(id)?.value.trim() || "";
-      const name = val("fbName"), email = val("fbEmail"), subject = val("fbSubject"), message = val("fbMessage");
-      if (!name || !email || !subject || !message) { alert("Please fill in all fields."); return; }
-      try {
-        if (!SUPABASE_ANON_KEY) throw new Error("Feedback service configuration is missing.");
-        const response = await fetch(SUPABASE_URL + "/rest/v1/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, Prefer: "return=minimal" },
-          body: JSON.stringify({ full_name: name, email, subject, message, created_at: new Date().toISOString() })
-        });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        try {
-          await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "feedback", to: "coursematetutorial@gmail.com", full_name: name, email, subject, message }) });
-        } catch (emailError) { console.warn("Email notification failed:", emailError); }
-        document.getElementById("feedbackForm")?.reset();
-        openFeedbackModal("success");
-      } catch (error) {
-        console.error("Feedback error:", error);
-        openFeedbackModal("error");
-      }
-    };
-
     return () => {
       observer?.disconnect();
       menuButton?.removeEventListener("click", toggleMenu);
@@ -751,13 +708,110 @@ function LandingFaq() {
   );
 }
 
+
+function LandingFeedback() {
+  const [modal, setModal] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const supabaseUrl = "https://mbniynyvcxzspjmzgovp.supabase.co";
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6IkFOT04iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const name = String(values.get("name") || "").trim();
+    const email = String(values.get("email") || "").trim();
+    const subject = String(values.get("subject") || "").trim();
+    const message = String(values.get("message") || "").trim();
+    if (!name || !email || !subject || !message) return;
+    setSubmitting(true);
+    try {
+      if (!anonKey) throw new Error("Feedback service configuration is missing.");
+      const response = await fetch(supabaseUrl + "/rest/v1/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: "Bearer " + anonKey, Prefer: "return=minimal" },
+        body: JSON.stringify({ full_name: name, email, subject, message, created_at: new Date().toISOString() })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      try {
+        await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "feedback", to: "coursematetutorial@gmail.com", full_name: name, email, subject, message }) });
+      } catch (emailError) { console.warn("Email notification failed:", emailError); }
+      form.reset();
+      setModal("success");
+    } catch (error) {
+      console.error("Feedback error:", error);
+      setModal("error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  return (
+    <>
+      <section id="feedback" className="py-16 bg-white">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10 fade-up">
+            <span className="inline-block px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-medium mb-4">Contact Us</span>
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">Have Questions? We're Here to Help</h2>
+            <p className="text-lg text-gray-600">Send us a message and we'll get back to you as soon as possible.</p>
+          </div>
+          <div className="bg-gray-50 rounded-2xl shadow-md p-8 border border-gray-100 hover-lift">
+            <form onSubmit={handleSubmit}>
+              <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="fbName">Full Name</label><input name="name" type="text" id="fbName" placeholder="John Doe" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white" required /></div>
+              <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="fbEmail">Email Address</label><input name="email" type="email" id="fbEmail" placeholder="you@example.com" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white" required /></div>
+              <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="fbSubject">Subject</label><input name="subject" type="text" id="fbSubject" placeholder="Brief title" className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white" required /></div>
+              <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="fbMessage">Message</label><textarea name="message" id="fbMessage" rows={4} placeholder="Tell us what's on your mind..." className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white" required /></div>
+              <button type="submit" disabled={submitting} className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2 disabled:opacity-60">
+                <i className={submitting ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"}></i> {submitting ? "Sending..." : "Send Message"}
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+      {modal && <div className="modal-overlay active" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle" onClick={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
+        <div className="modal-box">
+          <div className={`icon-circle ${modal === "success" ? "success" : "error"}`}><i className={modal === "success" ? "fas fa-check-circle" : "fas fa-exclamation-triangle"}></i></div>
+          <h3 id="feedbackModalTitle" className="text-2xl font-bold text-gray-900 mb-2">{modal === "success" ? "Message Sent!" : "Something Went Wrong"}</h3>
+          <p className="text-gray-600 mb-6">{modal === "success" ? "Your feedback has been received. We'll get back to you within 24 hours." : "Please try again later. If the issue persists, contact support."}</p>
+          <button type="button" onClick={() => setModal(null)} className="px-6 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 font-medium transition-all">Got it</button>
+        </div>
+      </div>}
+    </>
+  );
+}
+
+function LandingFooter() {
+  return (
+    <footer className="bg-gray-900 text-white py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid md:grid-cols-4 gap-8">
+          <div>
+            <div className="text-xl font-bold text-primary-500 flex items-center gap-1"><i className="fas fa-graduation-cap"></i> Course<span className="font-light text-white">Mate</span></div>
+            <p className="text-gray-400 text-sm mt-2">Tutorial management for undergraduate students.</p>
+            <div className="flex gap-4 mt-4">
+              <a href="#" className="text-gray-400 hover:text-primary-400 transition-colors" aria-label="Facebook"><i className="fab fa-facebook-f"></i></a>
+              <a href="#" className="text-gray-400 hover:text-primary-400 transition-colors" aria-label="X"><i className="fab fa-x-twitter"></i></a>
+              <a href="#" className="text-gray-400 hover:text-primary-400 transition-colors" aria-label="Instagram"><i className="fab fa-instagram"></i></a>
+              <a href="#" className="text-gray-400 hover:text-primary-400 transition-colors" aria-label="YouTube"><i className="fab fa-youtube"></i></a>
+              <a href="#" className="text-gray-400 hover:text-primary-400 transition-colors" aria-label="WhatsApp"><i className="fab fa-whatsapp"></i></a>
+            </div>
+          </div>
+          <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Quick Links</h4><ul className="space-y-2"><li><a href="#services" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Services</a></li><li><a href="#about" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">About Us</a></li><li><a href="#programs" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Programs</a></li><li><a href="#faq" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">FAQ</a></li><li><a href="#feedback" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Contact</a></li></ul></div>
+          <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Student</h4><ul className="space-y-2"><li><a href="login.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Login</a></li><li><a href="register.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Register</a></li><li><a href="student/dashboard.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Dashboard</a></li><li><a href="student/logbook/shop.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Buy Logbook</a></li></ul></div>
+          <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Contact</h4><ul className="space-y-2 text-gray-400 text-sm"><li><i className="fas fa-envelope mr-2 w-5"></i><a href="mailto:coursematetutoria@gmail.com" className="hover:text-primary-400 transition-colors">coursematetutoria@gmail.com</a></li><li><i className="fas fa-phone mr-2 w-5"></i> <a href="tel:+23407013673960" className="hover:text-primary-400 transition-colors">+234 0701 367 3960</a></li><li><i className="fas fa-map-marker-alt mr-2 w-5"></i> 25, Owolabi Balogun St, Behind NOUN Back Gate Lagos, Nigeria.</li></ul></div>
+        </div>
+        <div className="border-t border-gray-800 mt-8 pt-8 text-center text-gray-500 text-sm">&copy; 2026 CourseMate Tutorial. All rights reserved.</div>
+      </div>
+    </footer>
+  );
+}
+
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const feedbackMarker = "    <!-- ========== FEEDBACK ========== -->";
+  const scriptsMarker = "    <!-- ========== SCRIPTS ========== -->";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const feedbackStart = originalHomepageMarkup.indexOf(feedbackMarker);
+  const scriptsStart = originalHomepageMarkup.indexOf(scriptsMarker);
   const beforeHero = originalHomepageMarkup.slice(0, heroStart);
-  const afterFaq = originalHomepageMarkup.slice(feedbackStart);
+  const afterFooter = originalHomepageMarkup.slice(scriptsStart);
   return <>
     <LandingNavigation />
     <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
