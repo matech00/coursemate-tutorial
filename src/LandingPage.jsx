@@ -713,7 +713,7 @@ function LandingFeedback() {
   const [modal, setModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const supabaseUrl = "https://mbniynyvcxzspjmzgovp.supabase.co";
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6IkFOT04iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
@@ -810,11 +810,9 @@ export default function LandingPage() {
   const scriptsMarker = "    <!-- ========== SCRIPTS ========== -->";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
   const scriptsStart = originalHomepageMarkup.indexOf(scriptsMarker);
-  const beforeHero = originalHomepageMarkup.slice(0, heroStart);
   const afterFooter = originalHomepageMarkup.slice(scriptsStart);
   return <>
     <LandingNavigation />
-    <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
     <LandingStats />
     <LandingServices />
     <LandingAbout />
@@ -823,6 +821,9 @@ export default function LandingPage() {
     <LandingBenefits />
     <LandingTestimonials />
     <LandingPrograms />
-    <div dangerouslySetInnerHTML={{ __html: afterPrograms }} />
+    <LandingFaq />
+    <LandingFeedback />
+    <LandingFooter />
+    <div dangerouslySetInnerHTML={{ __html: afterFooter }} />
   </>;
 }
