@@ -151,6 +151,16 @@ function LandingStats() {
 
 function LandingNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
+  useEffect(() => {
+    const syncLoginState = () => setIsLoggedIn(Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
+    window.addEventListener("storage", syncLoginState);
+    document.addEventListener("visibilitychange", syncLoginState);
+    return () => {
+      window.removeEventListener("storage", syncLoginState);
+      document.removeEventListener("visibilitychange", syncLoginState);
+    };
+  }, []);
   const closeMenu = () => setMenuOpen(false);
   const links = [
     ["#services", "Services"],
@@ -170,9 +180,9 @@ function LandingNavigation() {
         <div className="hidden md:flex items-center gap-6">
           {links.map(([href, label]) => <a key={href} href={href} className="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors">{label}</a>)}
           <a href="student/logbook/shop.html" className="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors"><i className="fas fa-book" /> Logbook</a>
-          <a href="login.html" className="guest-only px-4 py-2 border border-gray-300 rounded-lg hover:border-primary-500 hover:text-primary-500 text-sm font-medium transition-all items-center">Login</a>
-          <a href="register.html?source=tutorial" className="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center">Get Started</a>
-          <a href="student/dashboard.html" className="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center"><i className="fas fa-tachometer-alt" /> Dashboard</a>
+          <a href="login.html" className={`guest-only px-4 py-2 border border-gray-300 rounded-lg hover:border-primary-500 hover:text-primary-500 text-sm font-medium transition-all items-center ${isLoggedIn ? "hidden" : "inline-flex"}`}>Login</a>
+          <a href="register.html?source=tutorial" className={`guest-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center ${isLoggedIn ? "hidden" : "inline-flex"}`}>Get Started</a>
+          <a href="student/dashboard.html" className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center ${isLoggedIn ? "inline-flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
         </div>
         <button type="button" aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)} className="md:hidden text-gray-600 text-2xl hover:text-primary-500 transition">
           <i className={menuOpen ? "fas fa-times" : "fas fa-bars"} />
@@ -183,35 +193,21 @@ function LandingNavigation() {
       <div className="flex flex-col gap-4">
         {links.map(([href, label]) => <a key={href} href={href} onClick={closeMenu} className="text-gray-600 hover:text-primary-500 text-sm font-medium">{label}</a>)}
         <a href="student/logbook/shop.html" onClick={closeMenu} className="text-gray-600 hover:text-primary-500 text-sm font-medium"><i className="fas fa-book" /> Logbook</a>
-        <a href="login.html" onClick={closeMenu} className="guest-only px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-center items-center justify-center">Login</a>
-        <a href="register.html?source=tutorial" onClick={closeMenu} className="guest-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center">Get Started</a>
-        <a href="student/dashboard.html" onClick={closeMenu} className="logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center"><i className="fas fa-tachometer-alt" /> Dashboard</a>
+        <a href="login.html" onClick={closeMenu} className={`guest-only px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "hidden" : "flex"}`}>Login</a>
+        <a href="register.html?source=tutorial" onClick={closeMenu} className={`guest-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "hidden" : "flex"}`}>Get Started</a>
+        <a href="student/dashboard.html" onClick={closeMenu} className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
       </div>
     </div>
   </>;
 }
 
-function useOriginalHomepageBehaviour() {
+function useLandingAnimations() {
   useEffect(() => {
-    const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
-    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
-    if (window.supabase && SUPABASE_ANON_KEY) window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    const updateNavbar = () => {
-      const isLoggedIn = !!(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail"));
-      document.querySelectorAll(".guest-only").forEach(el => { el.style.display = isLoggedIn ? "none" : "inline-flex"; });
-      document.querySelectorAll(".logged-in-only").forEach(el => { el.style.display = isLoggedIn ? "inline-flex" : "none"; });
-    };
-    updateNavbar();
     const observer = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
       entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add("visible"); });
     }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" }) : null;
     document.querySelectorAll(".fade-up").forEach(el => observer ? observer.observe(el) : el.classList.add("visible"));
-
-
-    return () => {
-      observer?.disconnect();
-    };
+    return () => observer?.disconnect();
   }, []);
 }
 
@@ -466,7 +462,7 @@ function LandingFooter() {
 }
 
 export default function LandingPage() {
-  useOriginalHomepageBehaviour();
+  useLandingAnimations();
   return <>
     <LandingNavigation />
     <LandingHero />
