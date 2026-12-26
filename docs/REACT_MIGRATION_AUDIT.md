@@ -249,3 +249,19 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 
 
 **Attendance finalization follow-up:** Restored the legacy end-session sequence in React: calculate the summary using active paid/monthly students, call the existing authenticated `/api/send-notifications` endpoint on an explicit admin end-session action, insert the `email_logs` admin lock record, and refresh attendance. No notification endpoint was called during development. Follow-up commit: `f382d18f7b9d9a34cb0bcf393de0dde2fe7e4d93`; its CI run is pending. Browser-level verification and a safe non-delivery test remain outstanding.
+
+
+### Admin Settings and Flyer — React state migration (CI verification pending)
+
+- [x] Admin Settings now renders through React rather than injected page markup and a dynamically appended classic-script runtime.
+- [x] Reused the shared Supabase client for current-user lookup, admin role, departments, programs, fee display, class schedule, profile updates, password updates, and notifications.
+- [x] Preserved the existing tables and fields: `admins`, `departments`, `programs`, `settings`, and `notifications`. Department/program creation remains add-only; fee structure remains view-only for regular admins; schedule remains editable.
+- [x] Preserved super-admin navigation visibility, notification read action, theme preference, responsive sidebar, reload, and sign-out.
+- [x] Flyer now renders as React JSX and retains the existing QR destination, brand content, phone/email footer, PDF filename, html2canvas capture settings, and jsPDF export.
+- [ ] GitHub build checks for Admin Settings and Flyer are running; verify their exact commits before marking build complete.
+- [ ] Browser verification remains outstanding for admin role/navigation, department/program creation, schedule persistence, profile/password update, notification read state, responsive layout, flyer rendering, QR scan target, and PDF export.
+- [ ] Verify the PDF libraries load on the existing flyer entry and handle image/CORS failures gracefully.
+
+**Commits:** Admin Settings `52377bd4d1846aca69258d3529bf5473a42b1b7f`; Flyer `c119689d46eea9875cbba943cf42bb5d27df46d7`, on `react-migration`. No production merge, production deployment, database schema change, real payment, or email action was performed.
+
+**Remaining in this admin group:** Admin Print Orders is still using injected markup and a large imperative runtime. It contains status tabs, normal orders, instant sales, seller-performance summaries, processing/print/pickup transitions, super-admin-only deletion, pickup confirmation, and course-specific PDF generation. Migrate it separately with careful preservation of the existing print templates and action contracts. Super Admin Settings also remains on its legacy imperative runtime; its destructive maintenance actions must stay behind explicit confirmation and must never be executed as part of migration.
