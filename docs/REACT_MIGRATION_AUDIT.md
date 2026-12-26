@@ -5,6 +5,21 @@
 **Production branch:** `main` (must remain untouched)  
 **Production URL:** https://coursemate-tutorial.vercel.app/
 
+## Current migration snapshot — 26 December 2026
+
+This section supersedes the original baseline findings and older batch notes below wherever they conflict. Older entries are retained as historical implementation records, not as a claim that the work is still pending.
+
+- The React route map now covers the main public/authentication, tutorial-student, logbook, admin, super-admin, and Instant Seller HTML routes listed in the inventory.
+- React state/JSX implementations now exist for the landing page, authentication/account lifecycle, payment page, student pages, logbook shop/cart/checkout/quick-buy/confirmation/my-orders/receipt, admin pages, and seller dashboard. Receipt was reviewed and was already state-driven.
+- Recent cleanup removed duplicate legacy Supabase/auth/app script includes from the migrated admin HTML shells, the payment and admin-redirect shells, and the logbook Quick Buy/Confirmation/My Orders/Receipt shells. Page-specific third-party dependencies still used by React remain in place.
+- Admin Redirect now reuses the shared Supabase client.
+- GitHub Actions builds have passed for multiple migration batches, including Student Attendance/QR/ID Card, Logbook Checkout, Quick Buy stylesheet correction, Confirmation/My Orders, Admin Flyer, and Payment Page history-guard correction. The latest HTML-shell cleanup has not yet been confirmed by a fresh GitHub Actions run.
+- The Vercel preview remains blocked by its build-rate limit. This does not stop branch development. No React code has been merged to `main`; production remains unchanged.
+- The main migration gap is no longer creating the page components; it is reconciling legacy features and API contracts, then performing complete browser-based regression testing and fixing any differences. Instructor functionality remains unconfirmed because no dedicated instructor route was found in the original route inventory.
+- Security review, tracked-secret verification/rotation, legacy dependency cleanup, role/access verification, visual consistency, and owner acceptance testing remain outstanding.
+
+**Current branch comparison at this update:** `react-migration` is 282 commits ahead of `main`, with no commits behind. Keep `main` and the production URL untouched until the owner explicitly approves cutover.
+
 ## Migration rules
 
 - Keep all migration work on `react-migration`.
