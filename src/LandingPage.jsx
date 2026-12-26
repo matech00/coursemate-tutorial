@@ -593,7 +593,7 @@ function useOriginalHomepageBehaviour() {
       observer?.disconnect();
       menuButton?.removeEventListener("click", toggleMenu);
       document.removeEventListener("click", closeBackdrop);
-      delete window.toggleFaq; delete window.handleFeedback; delete window.closeFeedbackModal; delete window.closeMobileMenu;
+      delete window.handleFeedback; delete window.closeFeedbackModal; delete window.closeMobileMenu;
     };
   }, []);
 }
@@ -716,13 +716,48 @@ function LandingPrograms() {
   );
 }
 
+
+function LandingFaq() {
+  const [openIndex, setOpenIndex] = useState(0);
+  const questions = [
+    { question: "How much does the program cost?", answer: <>We offer flexible payment options: <strong>₦20,000</strong> for the full program or <strong>₦5,000/month</strong> for monthly instalments.</> },
+    { question: "When are classes held?", answer: <>Classes are held <strong>Monday, Wednesday, and Friday</strong> — consistent, focused sessions every week.</> },
+    { question: "What if I miss a session?", answer: <>No worries! You'll receive an email notification and can catch up with the session materials on your dashboard.</> },
+    { question: "How do I track my attendance?", answer: <>You'll scan your QR code at each session. Your attendance is updated automatically on your dashboard in real-time.</> },
+  ];
+  return (
+    <section id="faq" className="py-16 bg-gray-50">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-10 fade-up">
+          <span className="inline-block px-4 py-2 bg-yellow-50 text-yellow-700 rounded-full text-sm font-medium mb-4">FAQ</span>
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">Frequently Asked Questions</h2>
+        </div>
+        <div className="space-y-4">
+          {questions.map((item, index) => {
+            const isOpen = openIndex === index;
+            return (
+              <div key={item.question} className="bg-white rounded-lg border border-gray-200 p-4 hover-lift">
+                <button type="button" className="faq-question flex justify-between items-center w-full text-left" aria-expanded={isOpen} onClick={() => setOpenIndex(isOpen ? -1 : index)}>
+                  <h3 className="font-semibold text-gray-900">{item.question}</h3>
+                  <i className={`fas fa-chevron-down text-gray-500 transition-transform ${isOpen ? "rotate-180" : ""}`}></i>
+                </button>
+                <div className={`faq-answer mt-2 text-gray-600 ${isOpen ? "open" : ""}`} hidden={!isOpen}>{item.answer}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const faqMarker = "    <!-- ========== FAQ ========== -->";
+  const feedbackMarker = "    <!-- ========== FEEDBACK ========== -->";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const faqStart = originalHomepageMarkup.indexOf(faqMarker);
+  const feedbackStart = originalHomepageMarkup.indexOf(feedbackMarker);
   const beforeHero = originalHomepageMarkup.slice(0, heroStart);
-  const afterPrograms = originalHomepageMarkup.slice(faqStart);
+  const afterFaq = originalHomepageMarkup.slice(feedbackStart);
   return <>
     <LandingNavigation />
     <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
