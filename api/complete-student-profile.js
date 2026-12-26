@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
 
         const { data: existing, error: lookupError } = await db
             .from('students')
-            .select('id, payment_status')
+            .select('id, payment_status, is_tutorial_student')
             .eq('user_id', user.id)
             .maybeSingle();
         if (lookupError) throw lookupError;
@@ -74,7 +74,14 @@ module.exports = async function handler(req, res) {
                 department: cleanDepartment,
                 program: cleanProgram,
                 level: cleanLevel,
+                is_tutorial_student: true,
             };
+            // Converting a logbook-only account into a tutorial student starts
+            // tutorial enrollment at the pending-payment stage. Preserve payment
+            // status for existing tutorial students who are only completing details.
+            if (existing.is_tutorial_student !== true) {
+                update.payment_status = 'pending';
+            }
             const { error: updateError } = await db
                 .from('students')
                 .update(update)
