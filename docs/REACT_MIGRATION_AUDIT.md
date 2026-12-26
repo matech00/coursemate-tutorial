@@ -616,3 +616,20 @@ No order was changed, printed, emailed, or deleted during this correction.
 - [ ] Browser-test Admin and Super Admin permissions on every admin route, including direct URL access, expired sessions and users whose admin lookup fails.
 
 No live database state was queried or modified. No account, invitation, seller, payment, notification or email action was performed.
+
+
+### Live Supabase authorization cross-check — 27 December 2026
+
+- [x] Connected to the active `coursemate-tutorial` Supabase project using read-only inspection. No application data was queried; this pass inspected schema metadata, policies, grants, triggers and function definitions/privileges only.
+- [x] Confirmed RLS is enabled on the inspected public tables, including students, admins, sellers, logbook orders, payments, attendance and notifications.
+- [x] Confirmed the live `students` table currently has 18 columns. The live `guard_student_billing_fields` trigger protects payment status, student ID, payment plan, paid/expiry timestamps, QR code, tutorial-student flag, logbook order count, user ID, email, creation timestamp and row ID. This is stronger than the checked-in Phase 1 proposal was before this review.
+- [x] Updated the Phase 1 review-only migration to preserve those additional live protections (`id`, `user_id`, `email`, `created_at`, `logbook_orders_count`) rather than weakening the current live trigger if the proposal is ever reviewed for rollout. This is a repository-only change; the migration was not applied.
+- [x] Confirmed authenticated users have column-level UPDATE privilege on the student columns, with the live trigger providing the field-level guard. Profile fields remain updateable; the trigger blocks changes to protected identity/payment/system fields.
+- [x] Confirmed live `activate_course_payment` is SECURITY DEFINER and executable by `service_role` only; anon and authenticated cannot invoke it directly. Confirmed `send_attendance_summary` is also service-role-only.
+- [x] Confirmed the live attendance summary routine still contains an outbound `net.http_post` call to the hard-coded project function URL without an authorization header. The routine is not executable by anon/authenticated, but its delivery path still requires remediation or documented confirmation before release.
+- [ ] The `cron.job` catalog was unavailable in this project, so the active schedule/caller for `send_attendance_summary` could not be confirmed. Inspect available scheduler configuration through supported project tooling or Supabase Dashboard; do not invoke the routine.
+- [ ] Continue comparing live policies and grants for every table outside the inspected subset, including catalogue, feedback, settings, email logs, announcements and all RPCs.
+- [ ] Verify server-side payment activation calls the RPC only after successful Paystack verification and always supplies the authenticated user's ID from the verified token, never an untrusted request body identity.
+- [ ] Complete controlled browser authorization tests for students, admins, super admins and sellers. No user accounts, orders, payments, emails or notifications were created or changed.
+
+The live database inspection was read-only. No SQL migration, DDL, DML, policy, grant, trigger, function or scheduler change was executed.
