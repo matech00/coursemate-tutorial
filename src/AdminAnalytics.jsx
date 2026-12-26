@@ -1,29 +1,268 @@
-import { useEffect, useRef } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "./lib/supabase.js";
 
 const pageStyles = "\n        /* ===== LIGHT & DARK THEME ===== */\n        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');\n* { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }\n        :root {\n            --bg: #f9fafb;\n            --card: #ffffff;\n            --text: #111827;\n            --border: #e5e7eb;\n            --muted: #6b7280;\n            --shadow: 0 2px 8px rgba(0,0,0,0.02);\n            --hover-bg: #f3f4f6;\n            --primary: #008751;\n            --primary-light: #E8F5E9;\n            --primary-dark: #006d3f;\n        }\n        body.dark {\n            --bg: #0f172a;\n            --card: #1e293b;\n            --text: #f1f5f9;\n            --border: #334155;\n            --muted: #94a3b8;\n            --shadow: 0 2px 8px rgba(0,0,0,0.3);\n            --hover-bg: #2d3748;\n        }\n        body {\n            background: var(--bg);\n            color: var(--text);\n            font-family: 'Inter', system-ui, sans-serif;\n            margin: 0;\n            padding: 0;\n            min-height: 100vh;\n            transition: background 0.3s, color 0.3s;\n        }\n\n        /* ===== SIDEBAR ===== */\n        .sidebar {\n            position: fixed;\n            top: 0;\n            left: 0;\n            width: 260px;\n            height: 100%;\n            background: var(--card);\n            border-right: 1px solid var(--border);\n            padding: 1.5rem;\n            overflow-y: auto;\n            z-index: 100;\n            transition: background 0.3s, border 0.3s, transform 0.3s ease;\n        }\n        .sidebar .brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-bottom: 2rem; }\n        .sidebar .brand span { font-weight: 300; color: var(--text); }\n        .sidebar nav a {\n            display: flex; align-items: center; gap: 0.75rem;\n            padding: 0.6rem 1rem; border-radius: 10px;\n            color: var(--text); text-decoration: none;\n            transition: background 0.2s, color 0.2s;\n            font-size: 0.95rem;\n        }\n        .sidebar nav a:hover { background: var(--primary-light); color: var(--primary); }\n        .sidebar nav a.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }\n        .sidebar nav a i { width: 1.25rem; text-align: center; }\n        .sidebar .logout-btn, .sidebar .theme-toggle {\n            margin-top: 0.5rem;\n            width: 100%;\n            display: flex; align-items: center; gap: 0.75rem;\n            padding: 0.6rem 1rem; border-radius: 10px;\n            background: none; border: none; cursor: pointer;\n            font-size: 0.95rem; color: var(--text);\n            transition: background 0.2s;\n        }\n        .sidebar .logout-btn:hover { background: #fee2e2; color: #dc2626; }\n        .sidebar .theme-toggle:hover { background: var(--hover-bg); }\n        .sidebar-overlay {\n            position: fixed; inset: 0;\n            background: rgba(0,0,0,0.3);\n            z-index: 99;\n            display: none;\n        }\n        .sidebar-overlay.active { display: block; }\n\n        /* ===== MAIN ===== */\n        .main-content {\n            margin-left: 260px;\n            padding: 1.5rem 2rem;\n            min-height: 100vh;\n            transition: background 0.3s;\n        }\n        .topbar {\n            display: flex; align-items: center; justify-content: space-between;\n            margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;\n            padding-bottom: 0.75rem;\n            border-bottom: 2px solid var(--primary-light);\n        }\n        .topbar .menu-toggle {\n            display: none;\n            background: none; border: none; font-size: 1.5rem;\n            color: var(--text); cursor: pointer; padding: 0.25rem 0.5rem;\n        }\n\n        /* ===== NOTIFICATION BELL ===== */\n        .notif-wrapper { position: relative; }\n        .notif-wrapper .bell-btn {\n            background: none; border: none; font-size: 1.3rem;\n            color: var(--text); cursor: pointer; padding: 0.4rem;\n            border-radius: 50%; transition: background 0.2s;\n        }\n        .notif-wrapper .bell-btn:hover { background: var(--primary-light); }\n        .notif-badge {\n            position: absolute; top: -4px; right: -4px;\n            background: #ef4444; color: white; font-size: 0.6rem;\n            font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 999px;\n            display: none;\n        }\n        .notif-badge.show { display: inline-block; }\n        .notif-dropdown {\n            position: absolute; right: 0; top: 2.8rem; width: 320px;\n            max-height: 400px; overflow-y: auto;\n            background: var(--card); border-radius: 12px;\n            box-shadow: 0 12px 40px rgba(0,0,0,0.12);\n            border: 1px solid var(--border); display: none; z-index: 50;\n        }\n        .notif-dropdown.active { display: block; }\n        .notif-item {\n            padding: 0.75rem 1rem; border-bottom: 1px solid var(--border);\n            cursor: default;\n        }\n        .notif-item.unread { background: var(--primary-light); border-left: 3px solid var(--primary); }\n        .notif-item .title { font-weight: 600; font-size: 0.9rem; color: var(--text); }\n        .notif-item .msg { font-size: 0.8rem; color: var(--muted); margin-top: 0.1rem; }\n        .notif-item .time { font-size: 0.65rem; color: var(--muted); margin-top: 0.2rem; }\n        .notif-item .mark-read { font-size: 0.65rem; color: var(--primary); cursor: pointer; float: right; }\n        .notif-empty { padding: 1.5rem; text-align: center; color: var(--muted); }\n\n        /* ===== STATS ===== */\n        .stats-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n            gap: 1rem;\n            margin-bottom: 1.5rem;\n        }\n        .stat-card {\n            background: var(--card);\n            border: 1px solid var(--border);\n            border-radius: 14px;\n            padding: 1rem 1.25rem;\n            box-shadow: var(--shadow);\n            transition: background 0.3s, border 0.3s;\n        }\n        .stat-card .label {\n            font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;\n            color: var(--muted);\n            display: flex;\n            align-items: center;\n            gap: 0.4rem;\n        }\n        .stat-card .label i {\n            color: var(--primary);\n            font-size: 0.8rem;\n        }\n        .stat-card .value {\n            font-size: 1.5rem; font-weight: 700; color: var(--primary);\n        }\n        .stat-card .sub-text {\n            font-size: 0.7rem;\n            color: var(--muted);\n            margin-top: 0.15rem;\n        }\n\n        /* ===== DONUT CHART CARDS ===== */\n        .chart-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));\n            gap: 1.25rem;\n        }\n        .donut-card {\n            background: var(--card);\n            border: 1px solid var(--border);\n            border-radius: 14px;\n            padding: 1.25rem 1rem;\n            box-shadow: var(--shadow);\n            transition: all 0.3s ease;\n            text-align: center;\n        }\n        .donut-card:hover {\n            transform: translateY(-2px);\n            box-shadow: 0 8px 24px rgba(0,0,0,0.08);\n        }\n        .donut-card .student-name {\n            font-weight: 600;\n            font-size: 0.9rem;\n            color: var(--text);\n            margin-bottom: 0.1rem;\n        }\n        .donut-card .student-id {\n            font-size: 0.7rem;\n            color: var(--muted);\n            margin-bottom: 0.75rem;\n        }\n        .donut-card .donut-container {\n            position: relative;\n            width: 100px;\n            height: 100px;\n            margin: 0 auto 0.5rem;\n        }\n        .donut-card .donut-container svg {\n            transform: rotate(-90deg);\n        }\n        .donut-card .donut-container .center-text {\n            position: absolute;\n            top: 50%;\n            left: 50%;\n            transform: translate(-50%, -50%);\n            font-size: 1.2rem;\n            font-weight: 700;\n            color: var(--primary);\n        }\n        .donut-card .status-badge {\n            display: inline-block;\n            font-size: 0.6rem;\n            font-weight: 600;\n            padding: 0.1rem 0.6rem;\n            border-radius: 999px;\n            margin-top: 0.25rem;\n        }\n        .donut-card .status-badge.paid { background: #d1fae5; color: #065f46; }\n        .donut-card .status-badge.monthly { background: #fef3c7; color: #92400e; }\n        .donut-card .status-badge.pending { background: #fee2e2; color: #991b1b; }\n        .donut-card .status-badge.expired { background: #fee2e2; color: #991b1b; }\n\n        .donut-card .attendance-days {\n            font-size: 0.7rem;\n            color: var(--muted);\n        }\n\n        /* ===== RESPONSIVE ===== */\n        @media (max-width: 768px) {\n            .sidebar { transform: translateX(-100%); width: 75%; max-width: 280px; }\n            .sidebar.open { transform: translateX(0); }\n            .main-content { margin-left: 0; padding: 1rem; }\n            .topbar .menu-toggle { display: block; }\n            .notif-dropdown { width: 280px; right: -0.5rem; }\n            .stats-grid { grid-template-columns: 1fr 1fr; }\n            .chart-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }\n            .donut-card .donut-container { width: 80px; height: 80px; }\n            .donut-card .donut-container .center-text { font-size: 1rem; }\n        }\n        @media (min-width: 769px) { .sidebar-overlay { display: none !important; } }\n\n        .text-primary { color: var(--primary); }\n        .text-muted { color: var(--muted); }\n        .hidden { display: none; }\n        .flex-center { display: flex; align-items: center; gap: 0.5rem; }\n        .font-bold { font-weight: 700; }\n        .text-xl { font-size: 1.25rem; }\n        .text-sm { font-size: 0.875rem; }\n        .text-xs { font-size: 0.75rem; }\n        .mb-4 { margin-bottom: 1rem; }\n        .mt-4 { margin-top: 1rem; }\n        .mt-2 { margin-top: 0.5rem; }\n        .gap-2 { gap: 0.5rem; }\n        .gap-3 { gap: 0.75rem; }\n        .w-full { width: 100%; }\n        \n        /* Legend */\n        .legend {\n            display: flex;\n            gap: 1rem;\n            flex-wrap: wrap;\n            margin-top: 1rem;\n            padding-top: 0.75rem;\n            border-top: 1px solid var(--border);\n        }\n        .legend-item {\n            display: flex;\n            align-items: center;\n            gap: 0.4rem;\n            font-size: 0.75rem;\n            color: var(--muted);\n        }\n        .legend-item .dot {\n            width: 12px;\n            height: 12px;\n            border-radius: 50%;\n            border: 2px solid var(--border);\n        }\n        .legend-item .dot.excellent { background: #22c55e; }\n        .legend-item .dot.good { background: #eab308; }\n        .legend-item .dot.average { background: #f97316; }\n        .legend-item .dot.poor { background: #ef4444; }\n    ";
-const pageMarkup = "<!-- ===== SIDEBAR ===== -->\n    <div class=\"sidebar-overlay\" id=\"sidebarOverlay\" onclick=\"closeSidebar()\"></div>\n    <aside class=\"sidebar\" id=\"sidebar\">\n        <div class=\"brand\">Course<span>Mate</span></div>\n        <nav>\n            <a href=\"dashboard.html\"><i class=\"fas fa-home\"></i> Dashboard</a>\n            <a href=\"students.html\"><i class=\"fas fa-users\"></i> Students</a>\n            <a href=\"payments.html\"><i class=\"fas fa-credit-card\"></i> Payments</a>\n            <a href=\"attendance.html\"><i class=\"fas fa-clipboard-list\"></i> Attendance</a>\n            <a href=\"analytics.html\" class=\"active\"><i class=\"fas fa-chart-bar\"></i> Progress</a>\n             <a href=\"announcements.html\"><i class=\"fas fa-bullhorn\"></i> Announcements</a>\n              <a href=\"/admin/print-orders.html\" class=\"menu-item\">\n                <i class=\"fas fa-print\"></i> Logbook Print Queue\n            <a href=\"super-settings.html\" id=\"superSettingsLink\" style=\"display: none;\">\n                <i class=\"fas fa-crown\"></i> Super Admin\n            </a>\n            <a href=\"settings.html\" id=\"settingsLink\"><i class=\"fas fa-cog\"></i> Settings</a>\n\n           \n            <a href=\"super-settings.html\" id=\"superSettingsLink\" style=\"display: none;\">\n                <i class=\"fas fa-crown\"></i> Super Admin\n            </a>\n        </nav>\n        <button class=\"theme-toggle\" onclick=\"toggleTheme()\">\n            <i class=\"fas fa-moon\"></i> Dark Mode\n        </button>\n        <button class=\"logout-btn\" onclick=\"handleLogout()\"><i class=\"fas fa-sign-out-alt\"></i> Logout</button>\n    </aside>\n\n    <!-- ===== MAIN ===== -->\n    <div class=\"main-content\">\n        <div class=\"topbar\">\n            <div class=\"flex-center\">\n                <button class=\"menu-toggle\" onclick=\"toggleSidebar()\"><i class=\"fas fa-bars\"></i></button>\n                <h1 class=\"text-xl font-bold\" style=\"margin:0;\">Student Progress</h1>\n            </div>\n            <div class=\"flex-center gap-2 flex-wrap\">\n                <div class=\"notif-wrapper\">\n                    <button class=\"bell-btn\" id=\"notificationBell\">\n                        <i class=\"fas fa-bell\"></i>\n                    </button>\n                    <span class=\"notif-badge\" id=\"unreadBadge\">0</span>\n                    <div class=\"notif-dropdown\" id=\"notificationDropdown\">\n                        <div id=\"notificationList\"><div class=\"notif-empty\">No notifications</div></div>\n                    </div>\n                </div>\n                <button onclick=\"reloadData()\" class=\"text-sm text-muted hover:text-primary cursor-pointer\" style=\"background:none; border:none;\">\n                    <i class=\"fas fa-sync\"></i>\n                </button>\n            </div>\n        </div>\n\n        <!-- Welcome -->\n        <div class=\"mb-4\">\n            <p class=\"text-lg font-semibold\"> Student Progress Overview</p>\n            <p class=\"text-sm text-muted\">Track attendance and performance across all students</p>\n        </div>\n\n        <!-- Stats -->\n        <div class=\"stats-grid\" id=\"statsContainer\">\n            <div class=\"stat-card\">\n                <div class=\"label\"><i class=\"fas fa-users\"></i> Total Students</div>\n                <div class=\"value\" id=\"totalStudents\">0</div>\n                <div class=\"sub-text\">Registered students</div>\n            </div>\n            <div class=\"stat-card\">\n                <div class=\"label\"><i class=\"fas fa-calendar-check\"></i> Attendance Rate</div>\n                <div class=\"value\" id=\"attendanceRate\">0%</div>\n                <div class=\"sub-text\">Last 30 days</div>\n            </div>\n            <div class=\"stat-card\">\n                <div class=\"label\"><i class=\"fas fa-check-circle\"></i> Present Today</div>\n                <div class=\"value\" id=\"presentToday\">0</div>\n                <div class=\"sub-text\">Checked in</div>\n            </div>\n            <div class=\"stat-card\">\n                <div class=\"label\"><i class=\"fas fa-credit-card\"></i> Active Students</div>\n                <div class=\"value\" id=\"activeStudents\">0</div>\n                <div class=\"sub-text\">Paid / Monthly</div>\n            </div>\n        </div>\n\n        <!-- ===== DONUT CHART GRID ===== -->\n        <div class=\"chart-section\" style=\"background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; box-shadow: var(--shadow); transition: background 0.3s, border 0.3s;\">\n            <div style=\"display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;\">\n                <h3 style=\"font-weight: 600; font-size: 1rem; color: var(--text); margin: 0;\">\n                    <i class=\"fas fa-chart-pie text-primary mr-2\"></i>Student Performance\n                </h3>\n                <span style=\"font-weight: 400; font-size: 0.8rem; color: var(--muted);\">Last 30 days</span>\n            </div>\n            <div id=\"chartContainer\" class=\"chart-grid\">\n                <p class=\"text-sm text-muted\" style=\"grid-column: 1 / -1; text-align: center;\">Loading student data...</p>\n            </div>\n            <!-- Legend -->\n            <div class=\"legend\">\n                <span class=\"legend-item\"><span class=\"dot excellent\"></span> 70% (Excellent)</span>\n                <span class=\"legend-item\"><span class=\"dot good\"></span> 50% (Good)</span>\n                <span class=\"legend-item\"><span class=\"dot average\"></span> 49% (Average)</span>\n                <span class=\"legend-item\"><span class=\"dot poor\"></span> &lt;30% (Needs Improvement)</span>\n            </div>\n        </div>\n    </div>";
-const pageRuntime = "\n        // ============================================================\n        // SIDEBAR TOGGLE\n        // ============================================================\n        function toggleSidebar() {\n            document.getElementById('sidebar').classList.toggle('open');\n            document.getElementById('sidebarOverlay').classList.toggle('active');\n        }\n        function closeSidebar() {\n            document.getElementById('sidebar').classList.remove('open');\n            document.getElementById('sidebarOverlay').classList.remove('active');\n        }\n        window.addEventListener('resize', function() {\n            if (window.innerWidth > 768) closeSidebar();\n        });\n\n        // ============================================================\n        // DARK MODE\n        // ============================================================\n        function loadTheme() {\n            const dark = localStorage.getItem('theme') === 'dark';\n            document.body.classList.toggle('dark', dark);\n            const icon = document.querySelector('.theme-toggle i');\n            if (icon) icon.className = dark ? 'fas fa-sun' : 'fas fa-moon';\n        }\n        function toggleTheme() {\n            const isDark = document.body.classList.toggle('dark');\n            localStorage.setItem('theme', isDark ? 'dark' : 'light');\n            const icon = document.querySelector('.theme-toggle i');\n            if (icon) icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';\n        }\n        loadTheme();\n\n        // ============================================================\n        // LOGOUT\n        // ============================================================\n        window.handleLogout = async function() {\n            try {\n                await window.supabaseClient.auth.signOut();\n                window.location.href = '../login.html';\n            } catch (e) { window.location.href = '../login.html'; }\n        };\n\n        // ============================================================\n        // SUPABASE CLIENT\n        // ============================================================\n        const supabaseClient = window.supabaseClient || (() => {\n            const url = window.SUPABASE_URL || \"https://mbniynyvcxzspjmzgovp.supabase.co\";\n            const key = window.SUPABASE_ANON_KEY || \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUwMTY5MTksImV4cCI6MjEwMDU5MjkxOX0.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA\";\n            return window.supabase.createClient(url, key);\n        })();\n\n        // ============================================================\n        // SHOW / HIDE SUPER ADMIN LINK\n        // ============================================================\n        async function updateSidebarForRole() {\n            try {\n                const user = await window.auth.getCurrentUser();\n                if (!user) return;\n\n                const { data, error } = await window.supabaseClient\n                    .from('admins')\n                    .select('role')\n                    .eq('user_id', user.id)\n                    .single();\n\n                if (error) throw error;\n\n                const isSuper = data?.role === 'super_admin';\n                const superLink = document.getElementById('superSettingsLink');\n                if (superLink) {\n                    superLink.style.display = isSuper ? 'flex' : 'none';\n                }\n            } catch (err) {\n                console.warn('Could not fetch role – hiding super admin link.', err);\n                const superLink = document.getElementById('superSettingsLink');\n                if (superLink) superLink.style.display = 'none';\n            }\n        }\n\n        // ============================================================\n        // NOTIFICATIONS\n        // ============================================================\n        async function fetchNotifications(userId) {\n            try {\n                const { data, error } = await supabaseClient\n                    .from('notifications')\n                    .select('*')\n                    .eq('user_id', userId)\n                    .order('created_at', { ascending: false });\n                if (error) throw error;\n                return data || [];\n            } catch (e) { return []; }\n        }\n\n        function renderNotifications(notifications) {\n            const list = document.getElementById('notificationList');\n            const badge = document.getElementById('unreadBadge');\n            const unread = notifications.filter(n => !n.is_read);\n            const unreadCount = unread.length;\n\n            badge.textContent = unreadCount;\n            badge.classList.toggle('show', unreadCount > 0);\n\n            if (!notifications.length) {\n                list.innerHTML = '<div class=\"notif-empty\">No notifications</div>';\n                return;\n            }\n\n            list.innerHTML = notifications.map(n => `\n                <div class=\"notif-item ${!n.is_read ? 'unread' : ''}\">\n                    <div class=\"title\">${n.title}</div>\n                    <div class=\"msg\">${n.message}</div>\n                    <div class=\"time\">${new Date(n.created_at).toLocaleDateString()} ${new Date(n.created_at).toLocaleTimeString()}</div>\n                    ${!n.is_read ? `<span class=\"mark-read\" onclick=\"markAsRead('${n.id}')\">Mark as read</span>` : ''}\n                </div>\n            `).join('');\n        }\n\n        async function markAsRead(id) {\n            try {\n                await supabaseClient.from('notifications').update({ is_read: true }).eq('id', id);\n                await loadNotifications();\n            } catch (e) {}\n        }\n\n        async function loadNotifications() {\n            const user = await window.auth.getCurrentUser();\n            if (!user) return;\n            const data = await fetchNotifications(user.id);\n            renderNotifications(data);\n        }\n\n        document.getElementById('notificationBell').addEventListener('click', (e) => {\n            e.stopPropagation();\n            document.getElementById('notificationDropdown').classList.toggle('active');\n        });\n        document.addEventListener('click', () => {\n            document.getElementById('notificationDropdown').classList.remove('active');\n        });\n\n        // ============================================================\n        // GENERATE DONUT CHART SVG\n        // ============================================================\n        function generateDonut(percentage, color) {\n            const radius = 40;\n            const circumference = 2 * Math.PI * radius;\n            const offset = circumference - (percentage / 100) * circumference;\n            \n            return `\n                <svg width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">\n                    <circle cx=\"50\" cy=\"50\" r=\"${radius}\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"10\" opacity=\"0.3\" />\n                    <circle cx=\"50\" cy=\"50\" r=\"${radius}\" fill=\"none\" stroke=\"${color}\" stroke-width=\"10\" \n                        stroke-dasharray=\"${circumference}\" stroke-dashoffset=\"${offset}\" stroke-linecap=\"round\" />\n                </svg>\n            `;\n        }\n\n        // ============================================================\n        // GET COLOR BASED ON PERCENTAGE\n        // ============================================================\n        function getColor(percentage) {\n            if (percentage >= 70) return '#22c55e';\n            if (percentage >= 50) return '#eab308';\n            if (percentage >= 30) return '#f97316';\n            return '#ef4444';\n        }\n\n        // ============================================================\n        // LOAD PROGRESS DATA\n        // ============================================================\n        async function loadProgressData() {\n            try {\n                const today = new Date().toISOString().split('T')[0];\n                const startDate = new Date();\n                startDate.setDate(startDate.getDate() - 30);\n                const startStr = startDate.toISOString().split('T')[0];\n\n                // Get all students\n                const { data: students, error: stuError } = await supabaseClient\n                    .from('students')\n                    .select('id, full_name, student_id, department, program, payment_status')\n                    .order('full_name');\n\n                if (stuError) {\n                    console.error('Student fetch error:', stuError);\n                    return;\n                }\n\n                if (!students || students.length === 0) {\n                    document.getElementById('chartContainer').innerHTML = '<p class=\"text-sm text-muted\" style=\"grid-column: 1 / -1; text-align: center;\">No students registered yet.</p>';\n                    return;\n                }\n\n                let totalAttendance = 0;\n                let totalDays = 0;\n                let presentToday = 0;\n                let activeStudents = 0;\n\n                const { count: todayCount } = await supabaseClient\n                    .from('attendance')\n                    .select('*', { count: 'exact', head: true })\n                    .eq('session_date', today);\n                presentToday = todayCount || 0;\n\n                const studentData = [];\n\n                for (const student of students) {\n                    const { count: attended } = await supabaseClient\n                        .from('attendance')\n                        .select('*', { count: 'exact', head: true })\n                        .eq('student_id', student.id)\n                        .gte('session_date', startStr)\n                        .lte('session_date', today);\n\n                    const attendanceDays = attended || 0;\n                    const percentage = Math.min(100, Math.round((attendanceDays / 30) * 100));\n\n                    if (student.payment_status === 'paid' || student.payment_status === 'monthly_active') {\n                        activeStudents++;\n                    }\n\n                    studentData.push({\n                        ...student,\n                        attendanceDays,\n                        percentage\n                    });\n\n                    totalAttendance += attendanceDays;\n                    totalDays++;\n                }\n\n                const overallRate = totalDays > 0 ? Math.round((totalAttendance / (totalDays * 30)) * 100) : 0;\n\n                document.getElementById('totalStudents').textContent = students.length;\n                document.getElementById('attendanceRate').textContent = overallRate + '%';\n                document.getElementById('presentToday').textContent = presentToday;\n                document.getElementById('activeStudents').textContent = activeStudents;\n\n                studentData.sort((a, b) => b.percentage - a.percentage);\n\n                renderDonuts(studentData);\n\n            } catch (err) {\n                console.error('Progress data error:', err);\n                document.getElementById('chartContainer').innerHTML = '<p class=\"text-sm text-red-500\" style=\"grid-column: 1 / -1; text-align: center;\">Failed to load data.</p>';\n            }\n        }\n\n        // ============================================================\n        // RENDER DONUT CHART GRID\n        // ============================================================\n        function renderDonuts(students) {\n            const container = document.getElementById('chartContainer');\n            \n            if (!students || students.length === 0) {\n                container.innerHTML = '<p class=\"text-sm text-muted\" style=\"grid-column: 1 / -1; text-align: center;\">No student data available.</p>';\n                return;\n            }\n\n            let html = '';\n            // Show top 12 students for clean grid\n            const displayStudents = students.slice(0, 12);\n\n            displayStudents.forEach((s) => {\n                const color = getColor(s.percentage);\n                const donutSVG = generateDonut(s.percentage, color);\n                \n                let statusClass = 'pending';\n                let statusText = 'Pending';\n                if (s.payment_status === 'paid') { statusClass = 'paid'; statusText = 'Paid'; }\n                else if (s.payment_status === 'monthly_active') { statusClass = 'monthly'; statusText = 'Monthly'; }\n                else if (s.payment_status === 'expired') { statusClass = 'expired'; statusText = 'Expired'; }\n\n                html += `\n                    <div class=\"donut-card\">\n                        <div class=\"student-name\">${s.full_name || 'Unknown'}</div>\n                        <div class=\"student-id\">${s.student_id || '—'}</div>\n                        <div class=\"donut-container\">\n                            ${donutSVG}\n                            <div class=\"center-text\">${s.percentage}%</div>\n                        </div>\n                        <div class=\"attendance-days\">${s.attendanceDays} / 30 days</div>\n                        <span class=\"status-badge ${statusClass}\">${statusText}</span>\n                    </div>\n                `;\n            });\n\n            container.innerHTML = html;\n\n            // Add note if more than 12 students\n            if (students.length > 12) {\n                container.innerHTML += `<p class=\"text-xs text-muted mt-2\" style=\"grid-column: 1 / -1; text-align: center;\">Showing top 12 students out of ${students.length} total.</p>`;\n            }\n        }\n\n        // ============================================================\n        // RELOAD\n        // ============================================================\n        window.reloadData = async function() {\n            await loadProgressData();\n            await loadNotifications();\n            const btn = document.querySelector('[onclick=\"reloadData()\"]');\n            if (btn) {\n                btn.innerHTML = '<i class=\"fas fa-check text-primary\"></i>';\n                setTimeout(() => {\n                    btn.innerHTML = '<i class=\"fas fa-sync\"></i>';\n                }, 1500);\n            }\n        };\n\n        // ============================================================\n        // INIT\n        // ============================================================\n        void (async function() {\n            try {\n                await updateSidebarForRole();\n                await loadNotifications();\n                await loadProgressData();\n            } catch (e) {\n                console.warn('Init error:', e);\n            }\n        })();\n    ";
+
+const navItems = [
+  ["dashboard.html", "Dashboard", "fa-home"],
+  ["students.html", "Students", "fa-users"],
+  ["payments.html", "Payments", "fa-credit-card"],
+  ["attendance.html", "Attendance", "fa-clipboard-list"],
+  ["analytics.html", "Progress", "fa-chart-bar"],
+  ["announcements.html", "Announcements", "fa-bullhorn"],
+  ["/admin/print-orders.html", "Logbook Print Queue", "fa-print"],
+  ["settings.html", "Settings", "fa-cog"]
+];
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return date.toLocaleDateString() + " " + date.toLocaleTimeString();
+}
+
+function statusFor(paymentStatus) {
+  if (paymentStatus === "paid") return ["paid", "Paid"];
+  if (paymentStatus === "monthly_active") return ["monthly", "Monthly"];
+  if (paymentStatus === "expired") return ["expired", "Expired"];
+  return ["pending", "Pending"];
+}
+
+function colorFor(percentage) {
+  if (percentage >= 70) return "#22c55e";
+  if (percentage >= 50) return "#eab308";
+  if (percentage >= 30) return "#f97316";
+  return "#ef4444";
+}
+
+function DonutCard({ student }) {
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (student.percentage / 100) * circumference;
+  const status = statusFor(student.payment_status);
+  return (
+    <article className="donut-card">
+      <div className="student-name">{student.full_name || "Unknown"}</div>
+      <div className="student-id">{student.student_id || "—"}</div>
+      <div className="donut-container">
+        <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label={student.percentage + "% attendance"}>
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="var(--border)" strokeWidth="10" opacity=".3" />
+          <circle cx="50" cy="50" r={radius} fill="none" stroke={colorFor(student.percentage)} strokeWidth="10" strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" />
+        </svg>
+        <div className="center-text">{student.percentage}%</div>
+      </div>
+      <div className="attendance-days">{student.attendanceDays} / 30 days</div>
+      <span className={"status-badge " + status[0]}>{status[1]}</span>
+    </article>
+  );
+}
 
 export default function AdminAnalytics() {
-  const hostRef = useRef(null);
-  const initializedRef = useRef(false);
+  const [students, setStudents] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [userId, setUserId] = useState(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("theme") === "dark" ? "dark" : "light"; }
+    catch { return "light"; }
+  });
+  const [metrics, setMetrics] = useState({ total: 0, attendanceRate: 0, presentToday: 0, active: 0 });
+
+  const loadNotifications = useCallback(async (id) => {
+    if (!id) return;
+    const { data, error: queryError } = await supabase
+      .from("notifications")
+      .select("*")
+      .eq("user_id", id)
+      .order("created_at", { ascending: false });
+    if (!queryError) setNotifications(data || []);
+  }, []);
+
+  const loadProgress = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 30);
+      const start = startDate.toISOString().split("T")[0];
+
+      const [studentResult, attendanceResult, todayResult] = await Promise.all([
+        supabase.from("students")
+          .select("id, full_name, student_id, department, program, payment_status")
+          .order("full_name"),
+        supabase.from("attendance")
+          .select("student_id, session_date")
+          .gte("session_date", start)
+          .lte("session_date", today),
+        supabase.from("attendance")
+          .select("*", { count: "exact", head: true })
+          .eq("session_date", today)
+      ]);
+
+      if (studentResult.error) throw studentResult.error;
+      if (attendanceResult.error) throw attendanceResult.error;
+
+      const studentRows = studentResult.data || [];
+      const attendanceRows = attendanceResult.data || [];
+      const counts = new Map();
+      attendanceRows.forEach((row) => {
+        counts.set(row.student_id, (counts.get(row.student_id) || 0) + 1);
+      });
+
+      const enriched = studentRows.map((student) => {
+        const attendanceDays = counts.get(student.id) || 0;
+        return {
+          ...student,
+          attendanceDays,
+          percentage: Math.min(100, Math.round((attendanceDays / 30) * 100))
+        };
+      }).sort((a, b) => b.percentage - a.percentage);
+
+      const totalAttendance = enriched.reduce((sum, student) => sum + student.attendanceDays, 0);
+      const active = studentRows.filter((student) => student.payment_status === "paid" || student.payment_status === "monthly_active").length;
+      setStudents(enriched);
+      setMetrics({
+        total: studentRows.length,
+        attendanceRate: studentRows.length ? Math.round((totalAttendance / (studentRows.length * 30)) * 100) : 0,
+        presentToday: todayResult.count || 0,
+        active
+      });
+    } catch (err) {
+      console.error("Progress data error:", err);
+      setError("Failed to load student progress. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!hostRef.current || initializedRef.current) return undefined;
-    initializedRef.current = true;
-    const script = document.createElement("script");
-    script.textContent = pageRuntime;
-    hostRef.current.appendChild(script);
-    return () => {
-      script.remove();
-      initializedRef.current = false;
+    let active = true;
+    async function initialise() {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+      const user = data?.user;
+      if (!user) {
+        window.location.href = "../login.html";
+        return;
+      }
+      setUserId(user.id);
+      const { data: admin } = await supabase.from("admins").select("role").eq("user_id", user.id).single();
+      if (active) setIsSuperAdmin(admin?.role === "super_admin");
+      await loadNotifications(user.id);
+      if (active) await loadProgress();
+    }
+    initialise();
+    return () => { active = false; };
+  }, [loadNotifications, loadProgress]);
+
+  useEffect(() => {
+    document.body.classList.toggle("dark", theme === "dark");
+    try { localStorage.setItem("theme", theme); } catch {}
+    return () => document.body.classList.remove("dark");
+  }, [theme]);
+
+  useEffect(() => {
+    const close = (event) => {
+      if (!event.target.closest(".notif-wrapper")) setNotificationsOpen(false);
     };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
   }, []);
+
+  const unreadCount = useMemo(() => notifications.filter((item) => !item.is_read).length, [notifications]);
+  const displayedStudents = students.slice(0, 12);
+
+  async function markAsRead(id) {
+    const { error: updateError } = await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    if (!updateError) await loadNotifications(userId);
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+    window.location.href = "../login.html";
+  }
 
   return (
     <>
       <style>{pageStyles}</style>
-      <div ref={hostRef} dangerouslySetInnerHTML={{ __html: pageMarkup }} />
+      <div className={"sidebar-overlay" + (sidebarOpen ? " active" : "")} onClick={() => setSidebarOpen(false)} />
+      <aside className={"sidebar" + (sidebarOpen ? " open" : "")} id="sidebar">
+        <div className="brand">Course<span>Mate</span></div>
+        <nav>
+          {navItems.map(([href, label, icon]) => (
+            <a key={href} href={href} className={label === "Progress" ? "active" : ""}>
+              <i className={"fas " + icon} /> {label}
+            </a>
+          ))}
+          {isSuperAdmin && <a href="super-settings.html"><i className="fas fa-crown" /> Super Admin</a>}
+        </nav>
+        <button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          <i className={"fas " + (theme === "dark" ? "fa-sun" : "fa-moon")} /> {theme === "dark" ? "Light Mode" : "Dark Mode"}
+        </button>
+        <button className="logout-btn" onClick={logout}><i className="fas fa-sign-out-alt" /> Logout</button>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="flex-center">
+            <button className="menu-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle navigation"><i className="fas fa-bars" /></button>
+            <h1 className="text-xl font-bold" style={{ margin: 0 }}>Student Progress</h1>
+          </div>
+          <div className="flex-center gap-2 flex-wrap">
+            <div className="notif-wrapper">
+              <button className="bell-btn" id="notificationBell" aria-label="Notifications" onClick={(event) => { event.stopPropagation(); setNotificationsOpen(!notificationsOpen); }}>
+                <i className="fas fa-bell" />
+              </button>
+              {unreadCount > 0 && <span className="notif-badge show" id="unreadBadge">{unreadCount}</span>}
+              <div className={"notif-dropdown" + (notificationsOpen ? " active" : "")} id="notificationDropdown">
+                {notifications.length ? notifications.map((item) => (
+                  <div className={"notif-item" + (!item.is_read ? " unread" : "")} key={item.id}>
+                    {!item.is_read && <button className="mark-read" onClick={() => markAsRead(item.id)}>Mark as read</button>}
+                    <div className="title">{item.title}</div>
+                    <div className="msg">{item.message}</div>
+                    <div className="time">{formatDate(item.created_at)}</div>
+                  </div>
+                )) : <div className="notif-empty">No notifications</div>}
+              </div>
+            </div>
+            <button className="bell-btn" onClick={() => { loadProgress(); loadNotifications(userId); }} aria-label="Refresh data"><i className="fas fa-sync" /></button>
+          </div>
+        </header>
+
+        {error && <div role="alert" className="text-sm" style={{ color: "#dc2626", marginBottom: "1rem" }}>{error}</div>}
+
+        <section className="stats-grid">
+          <div className="stat-card"><div className="label"><i className="fas fa-users" /> Total Students</div><div className="value" id="totalStudents">{metrics.total}</div><div className="sub-text">Registered students</div></div>
+          <div className="stat-card"><div className="label"><i className="fas fa-calendar-check" /> Attendance Rate</div><div className="value" id="attendanceRate">{metrics.attendanceRate}%</div><div className="sub-text">Last 30 days</div></div>
+          <div className="stat-card"><div className="label"><i className="fas fa-check-circle" /> Present Today</div><div className="value" id="presentToday">{metrics.presentToday}</div><div className="sub-text">Checked in</div></div>
+          <div className="stat-card"><div className="label"><i className="fas fa-credit-card" /> Active Students</div><div className="value" id="activeStudents">{metrics.active}</div><div className="sub-text">Paid / Monthly</div></div>
+        </section>
+
+        <section className="chart-section" style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 14, padding: "1.5rem", boxShadow: "var(--shadow)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem", marginBottom: "1.25rem" }}>
+            <h3 style={{ fontWeight: 600, fontSize: "1rem", color: "var(--text)", margin: 0 }}><i className="fas fa-chart-pie text-primary" /> Student Performance</h3>
+            <span style={{ fontWeight: 400, fontSize: ".8rem", color: "var(--muted)" }}>Last 30 days</span>
+          </div>
+          <div id="chartContainer" className="chart-grid">
+            {loading ? <p className="text-sm text-muted" style={{ gridColumn: "1 / -1", textAlign: "center" }}>Loading student data...</p>
+              : error ? <p className="text-sm text-muted" style={{ gridColumn: "1 / -1", textAlign: "center" }}>Progress data is unavailable.</p>
+              : displayedStudents.length ? displayedStudents.map((student) => <DonutCard key={student.id} student={student} />)
+              : <p className="text-sm text-muted" style={{ gridColumn: "1 / -1", textAlign: "center" }}>No students registered yet.</p>}
+            {!loading && students.length > 12 && <p className="text-xs text-muted mt-2" style={{ gridColumn: "1 / -1", textAlign: "center" }}>Showing top 12 students out of {students.length} total.</p>}
+          </div>
+          <div className="legend">
+            <span className="legend-item"><span className="dot excellent" /> 70% (Excellent)</span>
+            <span className="legend-item"><span className="dot good" /> 50% (Good)</span>
+            <span className="legend-item"><span className="dot average" /> 49% (Average)</span>
+            <span className="legend-item"><span className="dot poor" /> &lt;30% (Needs Improvement)</span>
+          </div>
+        </section>
+      </main>
     </>
   );
 }
