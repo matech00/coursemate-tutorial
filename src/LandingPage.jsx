@@ -598,13 +598,97 @@ function useOriginalHomepageBehaviour() {
   }, []);
 }
 
+
+function LandingLogbookPromo() {
+  return (
+    <section className="py-16 bg-gray-50">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="logbook-promo fade-up">
+          <div className="inline-block px-3 py-1 bg-primary-50 text-primary-700 text-xs font-semibold rounded-full mb-4 tracking-wide">NEW</div>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3">Practical Logbooks, Delivered to You</h2>
+          <p className="text-gray-600 mb-6 max-w-md mx-auto leading-relaxed">Order your practical logbook online. Prepared, printed, and ready for pickup within 48 hours.</p>
+          <a href="student/logbook/shop.html" className="inline-flex items-center gap-2 px-7 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 font-semibold transition-all shadow-sm hover:shadow-md">
+            Place an Order <i className="fas fa-arrow-right text-sm"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LandingBenefits() {
+  const benefits = [
+    { icon: "fa-globe", title: "All Online Registration", description: "Sign up from anywhere — no physical paperwork required." },
+    { icon: "fa-qrcode", title: "QR Code Attendance", description: "No manual registers — scan and go." },
+    { icon: "fa-chart-simple", title: "Real-Time Dashboard", description: "Track attendance, payments, and progress anytime." },
+    { icon: "fa-headset", title: "24/7 Support", description: "Get help whenever you need it." },
+  ];
+  return (
+    <section className="py-16 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-3xl mx-auto mb-10 fade-up">
+          <span className="inline-block px-4 py-2 bg-blue-50 text-blue-700 rounded-full text-sm font-medium mb-4">Why Students Love Us</span>
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">Everything You Need to Succeed</h2>
+        </div>
+        <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          {benefits.map((benefit) => (
+            <div key={benefit.title} className="flex items-start gap-4 bg-gray-50 rounded-xl p-4 border border-gray-100 hover-lift">
+              <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center text-primary-500 flex-shrink-0">
+                <i className={`fas ${benefit.icon}`}></i>
+              </div>
+              <div>
+                <h4 className="font-semibold text-gray-900">{benefit.title}</h4>
+                <p className="text-sm text-gray-500">{benefit.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LandingTestimonials() {
+  const testimonials = [
+    { quote: "CourseMate helped me understand difficult topics I struggled with all semester. The QR attendance system is so convenient.", initials: "JD", name: "John Daniel", programme: "Computer Science, 300L" },
+    { quote: "The monthly payment plan made it affordable. I love tracking my attendance and progress on the dashboard.", initials: "SM", name: "Gift Michael", programme: "Biology, 200L" },
+  ];
+  return (
+    <section className="py-16 bg-gray-50">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-12 fade-up">
+          <span className="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">Testimonials</span>
+          <h2 className="text-3xl font-bold text-gray-900">What Our Students Say</h2>
+        </div>
+        <div className="grid md:grid-cols-2 gap-6">
+          {testimonials.map((testimonial) => (
+            <div key={testimonial.initials} className="bg-white rounded-xl p-6 border border-gray-100 hover-lift">
+              <div className="flex text-primary-500 mb-2" aria-label="5 out of 5 stars">
+                {Array.from({ length: 5 }, (_, index) => <i key={index} className="fas fa-star"></i>)}
+              </div>
+              <p className="text-gray-600">"{testimonial.quote}"</p>
+              <div className="flex items-center gap-3 mt-4">
+                <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-bold">{testimonial.initials}</div>
+                <div>
+                  <p className="font-semibold text-gray-900">{testimonial.name}</p>
+                  <p className="text-xs text-gray-500">{testimonial.programme}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const howItWorksMarker = "    <!-- ========== LOGBOOK PROMO";
+  const programsMarker = "    <!-- ========== PROGRAMS ========== -->";
   const heroStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
-  const howItWorksStart = originalHomepageMarkup.indexOf(howItWorksMarker);
+  const programsStart = originalHomepageMarkup.indexOf(programsMarker);
   const beforeHero = originalHomepageMarkup.slice(0, heroStart);
-  const afterHowItWorks = originalHomepageMarkup.slice(howItWorksStart);
+  const afterTestimonials = originalHomepageMarkup.slice(programsStart);
   return <>
     <LandingNavigation />
     <div dangerouslySetInnerHTML={{ __html: beforeHero }} />
@@ -612,6 +696,9 @@ export default function LandingPage() {
     <LandingServices />
     <LandingAbout />
     <LandingHowItWorks />
-    <div dangerouslySetInnerHTML={{ __html: afterHowItWorks }} />
+    <LandingLogbookPromo />
+    <LandingBenefits />
+    <LandingTestimonials />
+    <div dangerouslySetInnerHTML={{ __html: afterTestimonials }} />
   </>;
 }
