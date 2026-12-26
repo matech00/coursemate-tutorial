@@ -391,3 +391,14 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Preserved selected-book session storage, GET seller lookup contract, instant-order payload, Paystack metadata/reference format, existing `/api/send-email` confirmation contract, receipt storage shape, and pending-payment retry path.
 - [x] Kept order creation/payment confirmation behind explicit form submission or retry; no order, payment, or email was triggered during migration.
 - [ ] Build/CI and browser verification remain outstanding for seller loading, selection, Paystack callback/close, retry, and receipt handoff.
+
+
+### Logbook Confirmation and My Orders — React state migration (verification pending)
+
+- [x] Confirmation: replaced injected HTML, direct DOM queries/mutations, global click handlers, and interval-driven DOM updates with React state and JSX.
+- [x] Preserved order lookup payload/endpoint, 30-second status refresh, accepted/processing/ready/picked_up tracker, multi-item rendering, order details, My Orders summary, role-aware navigation, and feedback modal.
+- [x] Feedback email remains available only after an explicit user submission; no feedback email was sent during migration.
+- [x] My Orders: replaced injected markup and delegated document listeners with controlled order-number/email inputs, React loading/error/success states, and JSX result card.
+- [x] Preserved authenticated-by-order-number-and-email lookup endpoint and existing response fields; prefilled email from existing `studentEmail` localStorage key.
+- [x] Receipt was already a state-driven React screen: it validates stored instant-purchase receipt context against `/api/lookup-logbook-order`, checks paid/collected status and amount, and only renders verified server order details. No receipt changes were required.
+- [ ] Fresh build/CI and browser verification remain outstanding for all three screens, including order polling, status progression, feedback form (safe non-delivery test), order lookup errors, and receipt verification/print.
