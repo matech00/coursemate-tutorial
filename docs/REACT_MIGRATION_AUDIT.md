@@ -168,3 +168,6 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Remove legacy auth scripts from these HTML entries only after every dependent screen has been migrated and verified.
 
 **Batch note:** This is a client/auth dependency reduction, not a completed React rewrite. Existing markup and imperative page behaviour are intentionally preserved in this step. No database, production branch, or deployment changes.
+
+
+**Build correction note:** The first admin-client commits exposed a build error in the dashboard's escaped legacy script string. The runtime was corrected so its script text remains properly escaped and both injected runtimes consistently use the temporary shared-client bridge (rather than referring to the React module's lexical import). The subsequent CI runs are the verification gate; do not treat this admin batch as build-verified until they complete successfully.
