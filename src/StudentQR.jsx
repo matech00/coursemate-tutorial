@@ -50,10 +50,18 @@ export default function StudentQR() {
         if (!user) { window.location.href = "/login.html"; return; }
         const { data, error: studentError } = await supabase
           .from("students")
-          .select("full_name, student_id")
+          .select("full_name, student_id, is_tutorial_student, payment_status")
           .eq("user_id", user.id)
-          .single();
-        if (studentError || !data) throw new Error("Student profile not found.");
+          .maybeSingle();
+        if (studentError) throw studentError;
+        if (!data || data.is_tutorial_student !== true) {
+          window.location.href = "/student/logbook/shop.html";
+          return;
+        }
+        if (!["paid", "monthly_active"].includes(data.payment_status)) {
+          window.location.href = "/payment.html";
+          return;
+        }
         if (active) setStudent(data);
       } catch (e) {
         console.error("QR code load error:", e);
