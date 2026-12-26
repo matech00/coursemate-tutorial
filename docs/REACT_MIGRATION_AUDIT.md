@@ -629,7 +629,18 @@ No live database state was queried or modified. No account, invitation, seller, 
 - [x] Confirmed the live attendance summary routine still contains an outbound `net.http_post` call to the hard-coded project function URL without an authorization header. The routine is not executable by anon/authenticated, but its delivery path still requires remediation or documented confirmation before release.
 - [ ] The `cron.job` catalog was unavailable in this project, so the active schedule/caller for `send_attendance_summary` could not be confirmed. Inspect available scheduler configuration through supported project tooling or Supabase Dashboard; do not invoke the routine.
 - [ ] Continue comparing live policies and grants for every table outside the inspected subset, including catalogue, feedback, settings, email logs, announcements and all RPCs.
-- [ ] Verify server-side payment activation calls the RPC only after successful Paystack verification and always supplies the authenticated user's ID from the verified token, never an untrusted request body identity.
+- [x] Verified `api/verify-payment.js` resolves the account from Supabase `auth.getUser(token)`, loads the fee from the server-side settings table, verifies Paystack success/reference/NGN amount/customer email, then calls `activate_course_payment` using the verified `user.id`. The RPC is SECURITY DEFINER but executable only by `service_role`; anon/authenticated cannot invoke it directly. The database function locks the student's row, checks reference reuse, and writes the payment plus student activation in one transaction.
 - [ ] Complete controlled browser authorization tests for students, admins, super admins and sellers. No user accounts, orders, payments, emails or notifications were created or changed.
 
 The live database inspection was read-only. No SQL migration, DDL, DML, policy, grant, trigger, function or scheduler change was executed.
+
+
+### Course payment activation authorization verification — 27 December 2026
+
+- [x] Compared the live `activate_course_payment` definition and execute privileges with `api/verify-payment.js`.
+- [x] Confirmed the API does not accept a user ID from request JSON. It verifies the bearer token, derives `user.id`, loads the selected fee from trusted server-side settings, checks the Paystack transaction's successful status, exact reference, NGN currency, expected amount and matching account email, then passes the verified identity to the RPC.
+- [x] Confirmed the live RPC is SECURITY DEFINER with a fixed empty search path and EXECUTE restricted to `service_role`. Direct anon/authenticated RPC execution is denied.
+- [x] Confirmed the RPC validates required parameters and plan, rejects reused references, locks the student's row, and inserts the successful payment plus student activation in one database transaction. Existing unique reference constraint also protects concurrent reference reuse.
+- [ ] Keep controlled Paystack test-mode end-to-end verification outstanding; no payment was initiated as part of this source/database review.
+
+No API request was sent to the payment endpoint and no payment, student record or payment history was changed.
