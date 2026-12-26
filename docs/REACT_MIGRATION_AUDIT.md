@@ -264,4 +264,18 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 
 **Commits:** Admin Settings `52377bd4d1846aca69258d3529bf5473a42b1b7f`; Flyer `c119689d46eea9875cbba943cf42bb5d27df46d7`, on `react-migration`. No production merge, production deployment, database schema change, real payment, or email action was performed.
 
-**Remaining in this admin group:** Admin Print Orders is still using injected markup and a large imperative runtime. It contains status tabs, normal orders, instant sales, seller-performance summaries, processing/print/pickup transitions, super-admin-only deletion, pickup confirmation, and course-specific PDF generation. Migrate it separately with careful preservation of the existing print templates and action contracts. Super Admin Settings also remains on its legacy imperative runtime; its destructive maintenance actions must stay behind explicit confirmation and must never be executed as part of migration.
+
+### Admin Print Orders — React state migration (browser verification pending)
+
+- [x] Replaced injected page markup and the dynamically appended imperative runtime with React-rendered queue, tabs, search, confirmation dialogs, pickup verification, seller performance summaries, and refresh state.
+- [x] Preserved existing logbook_orders status queries and transitions for normal orders (accepted, processing, ready, picked_up) and instant sales (paid_instant, collected), plus seller lookup from sellers.
+- [x] Preserved the matric-number check before confirming pickup and the explicit typed DELETE confirmation for Super Admin order deletion. Route-level Super Admin guard remains in src/App.jsx.
+- [x] Extracted the existing PHY191, CIT104, IFT191/CIT191, BIO191/BIO107, and MTH101 PDF layouts into src/lib/logbookPdf.js; loaded the existing PDF-Lib browser dependency in the React app entry.
+- [x] Retained the explicit Print & Notify action, order metadata update, and authenticated /api/send-email pickup notification request. No order was printed, changed, deleted, or emailed during migration.
+- [ ] Verify PDF generation and browser popup/print behaviour for every course template, logo loading, multiple-course orders, and reprint.
+- [ ] Browser-test each order tab, search, seller performance totals, status transitions, matric verification, typed deletion guard, and responsive layout with safe test data.
+- [ ] Confirm pickup email delivery only in an explicitly approved controlled test; no real email was sent during migration.
+
+Commits: PDF template extraction 9c9a87530e483186db07976af879b28401a87918; React Print Orders 4e6e5807c0e68dad02e99502b00cfb996496d374; PDF-Lib entry dependency 64a1d2c55b53995e36ca58ff3e56c011d5328222, all on react-migration.
+
+Still outstanding in this admin group: Super Admin Settings remains on its legacy imperative runtime. Its maintenance/deletion actions must remain explicitly confirmed and must not be run during migration.
