@@ -140,7 +140,6 @@ export default function StudentDashboard() {
           if (byId("paymentBadge")) byId("paymentBadge").innerHTML = '<span class="badge ' + info.cls + '">' + info.label + "</span>";
           if (byId("verificationBadge")) byId("verificationBadge").innerHTML = '<span class="badge badge-verified">Verified</span>';
         }
-        await loadNotifications();
       } catch (error) {
         console.error("Error loading student data:", error);
       }
@@ -157,6 +156,8 @@ export default function StudentDashboard() {
         const fields = ["totalSessions", "presentCount", "lateCount", "absentCount", "streakCount", "progressPercentage"];
         if (!attendance || attendance.length === 0) {
           fields.forEach(id => { if (byId(id)) byId(id).textContent = id === "progressPercentage" ? "0%" : "0"; });
+          if (byId("attendancePercent")) byId("attendancePercent").textContent = "0%";
+          if (byId("attendanceDetail")) byId("attendanceDetail").textContent = "0 present / 0 total";
           if (byId("progressBarSmall")) byId("progressBarSmall").style.width = "0%";
           return;
         }
@@ -175,6 +176,8 @@ export default function StudentDashboard() {
           if (diffDays === i) streak++;
           else if (diffDays > i) break;
         }
+        if (byId("attendancePercent")) byId("attendancePercent").textContent = percentage + "%";
+        if (byId("attendanceDetail")) byId("attendanceDetail").textContent = present + " present / " + total + " total";
         if (byId("totalSessions")) byId("totalSessions").textContent = total;
         if (byId("presentCount")) byId("presentCount").textContent = present;
         if (byId("lateCount")) byId("lateCount").textContent = late;
