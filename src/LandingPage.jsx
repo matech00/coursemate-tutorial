@@ -80,57 +80,6 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
         </div>
     </section>
 
-    <!-- ========== OUR SERVICES ========== -->
-    <section id="services" class="py-16 bg-white">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center mb-12 fade-up">
-                <span class="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">Our Services</span>
-                <h2 class="text-3xl font-bold text-gray-900 mb-4">Two Ways We Help You Succeed</h2>
-                <p class="text-lg text-gray-600 max-w-2xl mx-auto">Whether you need expert guidance or practical materials, we've got you covered.</p>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-6">
-                <!-- Service 1: Tutorial -->
-                <div class="bg-gradient-to-br from-primary-50 to-white border-2 border-primary-100 rounded-2xl p-8 hover-lift transition-all">
-                    <div class="w-14 h-14 bg-primary-500 text-white rounded-2xl flex items-center justify-center text-xl mb-5">
-                        <i class="fas fa-chalkboard-user"></i>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Tutorial Sessions</h3>
-                    <p class="text-gray-600 mb-5 leading-relaxed">
-                        Expert-led physical classes held every week. Structured, focused, and designed to help you master your courses.
-                    </p>
-                    <ul class="space-y-2 mb-6">
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> Monday, Wednesday, Friday</li>
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> Full payment or monthly plan</li>
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> QR attendance tracking</li>
-                    </ul>
-                    <a href="register.html?source=tutorial" class="inline-flex items-center gap-2 text-primary-500 font-semibold hover:gap-3 transition-all">
-                        Enroll Now <i class="fas fa-arrow-right text-sm"></i>
-                    </a>
-                </div>
-
-                <!-- Service 2: Logbook -->
-                <div class="bg-gradient-to-br from-gray-50 to-white border-2 border-gray-200 rounded-2xl p-8 hover-lift transition-all">
-                    <div class="w-14 h-14 bg-gray-900 text-white rounded-2xl flex items-center justify-center text-xl mb-5">
-                        <i class="fas fa-box-open"></i>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Practical Logbooks</h3>
-                    <p class="text-gray-600 mb-5 leading-relaxed">
-                        Order your NOUN practical logbook online. Prepared, printed, and ready for pickup within 48 hours.
-                    </p>
-                    <ul class="space-y-2 mb-6">
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> CIT104, IFT191, MTH101, BIO191, PHY191</li>
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> Ready within 48 hours</li>
-                        <li class="flex items-center gap-2 text-sm text-gray-600"><i class="fas fa-check text-primary-500"></i> Pickup at our study centre</li>
-                    </ul>
-                    <a href="student/logbook/shop.html" class="inline-flex items-center gap-2 text-primary-500 font-semibold hover:gap-3 transition-all">
-                        Order Logbook <i class="fas fa-arrow-right text-sm"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- ========== ABOUT ========== -->
     <section id="about" class="py-16 bg-gray-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -506,6 +455,42 @@ const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL =======
 
     <!-- ========== SCRIPTS ========== -->`;
 
+function LandingServices() {
+  return <section id="services" className="py-16 bg-white">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="text-center mb-12 fade-up">
+        <span className="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">Our Services</span>
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">Two Ways We Help You Succeed</h2>
+        <p className="text-lg text-gray-600 max-w-2xl mx-auto">Whether you need expert guidance or practical materials, we've got you covered.</p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-6">
+        <div className="bg-gradient-to-br from-primary-50 to-white border-2 border-primary-100 rounded-2xl p-8 hover-lift transition-all">
+          <div className="w-14 h-14 bg-primary-500 text-white rounded-2xl flex items-center justify-center text-xl mb-5"><i className="fas fa-chalkboard-user" /></div>
+          <h3 className="text-xl font-bold text-gray-900 mb-3">Tutorial Sessions</h3>
+          <p className="text-gray-600 mb-5 leading-relaxed">Expert-led physical classes held every week. Structured, focused, and designed to help you master your courses.</p>
+          <ul className="space-y-2 mb-6">
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> Monday, Wednesday, Friday</li>
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> Full payment or monthly plan</li>
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> QR attendance tracking</li>
+          </ul>
+          <a href="register.html?source=tutorial" className="inline-flex items-center gap-2 text-primary-500 font-semibold hover:gap-3 transition-all">Enroll Now <i className="fas fa-arrow-right text-sm" /></a>
+        </div>
+        <div className="bg-gradient-to-br from-gray-50 to-white border-2 border-gray-200 rounded-2xl p-8 hover-lift transition-all">
+          <div className="w-14 h-14 bg-gray-900 text-white rounded-2xl flex items-center justify-center text-xl mb-5"><i className="fas fa-box-open" /></div>
+          <h3 className="text-xl font-bold text-gray-900 mb-3">Practical Logbooks</h3>
+          <p className="text-gray-600 mb-5 leading-relaxed">Order your NOUN practical logbook online. Prepared, printed, and ready for pickup within 48 hours.</p>
+          <ul className="space-y-2 mb-6">
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> CIT104, IFT191, MTH101, BIO191, PHY191</li>
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> Ready within 48 hours</li>
+            <li className="flex items-center gap-2 text-sm text-gray-600"><i className="fas fa-check text-primary-500" /> Pickup at our study centre</li>
+          </ul>
+          <a href="student/logbook/shop.html" className="inline-flex items-center gap-2 text-primary-500 font-semibold hover:gap-3 transition-all">Order Logbook <i className="fas fa-arrow-right text-sm" /></a>
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
 function LandingStats() {
   return <section className="py-8 bg-white border-y border-gray-100">
     <div className="max-w-4xl mx-auto px-4">
@@ -653,15 +638,16 @@ function useOriginalHomepageBehaviour() {
 
 export default function LandingPage() {
   useOriginalHomepageBehaviour();
-  const statsMarker = "    <!-- ========== OUR SERVICES ========== -->";
-  const servicesStart = originalHomepageMarkup.indexOf(statsMarker);
-  const beforeStats = originalHomepageMarkup.slice(0, originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->"));
-  const heroAndStatsGap = originalHomepageMarkup.slice(originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->"), servicesStart);
-  const afterStats = originalHomepageMarkup.slice(servicesStart);
+  const servicesMarker = "    <!-- ========== ABOUT ========== -->";
+  const servicesStart = originalHomepageMarkup.indexOf("    <!-- ========== HERO ========== -->");
+  const aboutStart = originalHomepageMarkup.indexOf(servicesMarker);
+  const beforeServices = originalHomepageMarkup.slice(0, servicesStart);
+  const afterServices = originalHomepageMarkup.slice(aboutStart);
   return <>
     <LandingNavigation />
-    <div dangerouslySetInnerHTML={{ __html: beforeStats + heroAndStatsGap }} />
+    <div dangerouslySetInnerHTML={{ __html: beforeServices }} />
     <LandingStats />
-    <div dangerouslySetInnerHTML={{ __html: afterStats }} />
+    <LandingServices />
+    <div dangerouslySetInnerHTML={{ __html: afterServices }} />
   </>;
 }
