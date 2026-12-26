@@ -300,3 +300,13 @@ Commit: Super Admin Settings React migration 6f49ef4ae04a3835a60099d7854d353d63b
 - [ ] Browser-test seller authentication, empty and populated sales views, totals, responsive table, and handover against safe test data. No handover request was sent during migration.
 
 Commit: b2bb7dae96736268e9890c247c5432c24a29cf9e on react-migration.
+
+
+### Student Dashboard — React state migration (browser verification pending)
+
+- [x] Replaced legacy HTML-string injection, DOM mutation, global window handlers, and manually-created notification nodes with React JSX and state.
+- [x] Preserved tutorial-student and payment access redirects, existing student and attendance queries, payment banner/status, student ID display, attendance percentage/counts/streak, theme preference, responsive sidebar, notifications, mark-as-read, and logout cleanup.
+- [x] Kept the existing `students`, `attendance`, and `notifications` table contracts and the current dashboard route.
+- [ ] Browser-test tutorial-student/payment redirects, notification interactions, attendance calculations (including date-boundary streaks), mobile layout, and theme persistence.
+
+Commit: 0955dd330438d3653ff7c3d029538ae241f68c17, followed by the legacy verification-badge parity correction, on react-migration.
