@@ -370,9 +370,9 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Preserved the existing `logbooks` catalogue query/order, product descriptions/prices, cart localStorage key (`logbookCart`), duplicate prevention, add/remove behaviour, instant-buy selection in sessionStorage, and existing page URLs.
 - [x] Replaced Cart's `innerHTML` rendering and document-level click delegation with JSX/state; preserved cart persistence, item removal, totals, empty state, checkout navigation, and role-sensitive navigation links.
 - [x] Kept existing page styles and visual class names; no database/schema/API changes and no orders or payments were initiated.
-- [ ] Build/CI verification for this batch.
+- [x] GitHub Actions build passed for the combined Shop/Cart branch state in run `51982673325`.
 - [ ] Browser verification of catalogue loading, add/remove persistence, instant-buy handoff, cart totals, role navigation, and responsive layout.
-- [ ] Continue with Checkout, Quick Buy, Confirmation, Receipt, and My Orders after inspecting their backend contracts and safe test requirements.
+- [x] Checkout, Quick Buy, Confirmation, Receipt, and My Orders have since been migrated or reviewed; their browser-level workflow verification remains pending.
 
 **Status:** Shop and Cart are now state-driven React screens. This is not end-to-end purchase-flow verification.
 
@@ -382,7 +382,7 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Replaced document lookups, imperative item/toast DOM construction, injected HTML markup, and form event listeners with React-rendered JSX and controlled form state.
 - [x] Preserved required/optional buyer fields, NOU matric-number validation, cart item display and totals, `logbookCart`, normal-order payload fields, existing order-creation and Paystack setup contracts, payment verification endpoint, pending-payment retry storage, and confirmation redirect.
 - [x] Kept payment initiation behind explicit form submission; no order was created and no payment was initiated during this migration.
-- [ ] Build/CI verification and browser testing remain outstanding, including Paystack test-mode callback/close/retry paths and form validation.
+- [x] GitHub Actions build passed for the Checkout migration in run `51982913360`. Browser testing remains outstanding, including Paystack test-mode callback/close/retry paths and form validation.
 
 
 ### Logbook Quick Buy — React state migration (verification pending)
@@ -390,7 +390,7 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Replaced injected HTML and imperative DOM queries/listeners with JSX, controlled buyer/seller fields, and React state.
 - [x] Preserved selected-book session storage, GET seller lookup contract, instant-order payload, Paystack metadata/reference format, existing `/api/send-email` confirmation contract, receipt storage shape, and pending-payment retry path.
 - [x] Kept order creation/payment confirmation behind explicit form submission or retry; no order, payment, or email was triggered during migration.
-- [ ] Build/CI and browser verification remain outstanding for seller loading, selection, Paystack callback/close, retry, and receipt handoff.
+- [x] GitHub Actions build passed for the Quick Buy stylesheet correction in run `51983024158`. Browser verification remains outstanding for seller loading, selection, Paystack callback/close, retry, and receipt handoff.
 
 
 ### Logbook Confirmation and My Orders — React state migration (verification pending)
@@ -401,7 +401,7 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] My Orders: replaced injected markup and delegated document listeners with controlled order-number/email inputs, React loading/error/success states, and JSX result card.
 - [x] Preserved authenticated-by-order-number-and-email lookup endpoint and existing response fields; prefilled email from existing `studentEmail` localStorage key.
 - [x] Receipt was already a state-driven React screen: it validates stored instant-purchase receipt context against `/api/lookup-logbook-order`, checks paid/collected status and amount, and only renders verified server order details. No receipt changes were required.
-- [ ] Fresh build/CI and browser verification remain outstanding for all three screens, including order polling, status progression, feedback form (safe non-delivery test), order lookup errors, and receipt verification/print.
+- [x] GitHub Actions build passed for the Confirmation/My Orders migration in run `51983158857`. Browser verification remains outstanding for order polling, status progression, feedback form (safe non-delivery test), order lookup errors, and receipt verification/print.
 
 
 ### Admin Flyer DOM reference cleanup
@@ -413,8 +413,8 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 
 ### Remaining migration exception identified during screen inventory
 
-- [ ] `src/PaymentPage.jsx` still mounts the legacy payment page markup and runtime script through `dangerouslySetInnerHTML` and a dynamically appended script. This is intentionally not changed in this batch because its Paystack initiation, authenticated server verification, fee loading, existing-student redirect, and post-payment profile redirect must be reimplemented together without changing payment behavior.
-- [ ] Next payment-page task: convert the UI and lifecycle to React state/effects, reuse the shared Supabase client, retain the existing Paystack public-key configuration and `/api/verify-payment` server contract, and keep payment initiation behind explicit user interaction. Test only with safe test-mode procedures; do not initiate a real payment.
+- [x] `src/PaymentPage.jsx` legacy markup/runtime exception has been resolved: the page now renders through React JSX/state and uses the shared Supabase client.
+- [x] Payment-page conversion completed while retaining the existing Paystack public-key configuration, `/api/verify-payment` contract, and explicit user-initiated payment flow. Browser verification remains pending; no live payment was initiated.
 - [ ] Vercel reported a build-rate-limit failure on the migration branch preview. This is separate from GitHub Actions build validation and does not change the production branch or production URL.
 
 ### Payment Page — React state migration (browser verification pending)
@@ -426,7 +426,7 @@ Commit: `2a7a0e9224d7d2fe58031b03b6aede4d54783437` on `react-migration`. No exte
 - [x] Preserved authenticated `POST /api/verify-payment` server verification and the success Student ID modal/profile redirect. Payment status remains server-authoritative.
 - [ ] Browser-test authentication redirects, fee loading/failure, Paystack script availability, modal open/close, callback verification, and success redirect using a safe test account and test-mode credentials only.
 - [ ] Confirm the actual configured Paystack key for the payment entry before any controlled test. No payment, order, or email was initiated during this migration.
-- [ ] GitHub Actions build verification is pending; Vercel preview deployment remains paused due to the reported build-rate limit.
+- [x] GitHub Actions build passed for the authenticated history-guard correction in run `51984115176`. Vercel preview deployment remains paused due to the reported build-rate limit.
 
 Commits: Payment Page React conversion `af5271d55ce79c2192e85ab0893b334a0036f945`; authenticated history-guard correction `5685f9ccbe2077eb912e3078ccc89e4f632886be`, on `react-migration`. No production merge, production deployment, database schema change, or real transaction was performed.
 
