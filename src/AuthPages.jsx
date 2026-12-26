@@ -1,9 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const SUPABASE_URL = "https://mbniynyvcxzspjmzgovp.supabase.co";
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibml5bnl2Y3h6c3BqbXpnb3ZwIiwicm9sZSI6ImFub24iLCJpYXQiMTc4NTAxNjkxOSwiZXhwIjoyMTAwNTkyOTE5fQ.cp3F1zyJg0BAqPD0iLDbW2YHOD6JLZWtkthHINMX0RA";
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+import { supabase } from "./lib/supabase.js";
 
 function PageShell({ children }) {
   return <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white flex items-center justify-center px-4 pt-20 pb-10">
