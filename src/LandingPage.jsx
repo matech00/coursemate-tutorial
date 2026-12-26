@@ -453,6 +453,49 @@ function LandingServices() {
   </section>;
 }
 
+
+function LandingHero() {
+  return (
+    <section className="pt-24 pb-16 bg-gradient-to-b from-primary-50/70 to-white overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid md:grid-cols-2 gap-12 items-center">
+          <div className="fade-up">
+            <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 leading-tight mb-4">Master Your Courses with <span className="gradient-text">Expert-Led Tutorials</span></h1>
+            <p className="text-lg text-gray-600 mb-6 max-w-lg leading-relaxed">Register online, attend expert-led physical sessions, track your attendance with QR codes, and monitor your academic progress in real time.</p>
+            <div className="flex flex-wrap gap-4">
+              <a href="register.html?source=tutorial" className="px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 font-medium transition-all shadow-sm hover:shadow-lg flex items-center gap-2"><i className="fas fa-rocket"></i> Enroll Now</a>
+              <a href="student/logbook/shop.html" className="px-6 py-3 bg-white text-primary-500 border-2 border-primary-500 rounded-lg hover:bg-primary-50 font-medium transition-all flex items-center gap-2"><i className="fas fa-book"></i> Buy Logbook</a>
+            </div>
+            <div className="flex flex-wrap gap-4 mt-6">
+              <span className="inline-flex items-center gap-1 text-sm text-gray-500"><i className="fas fa-shield-alt text-primary-500"></i> 100% Secure</span>
+              <span className="inline-flex items-center gap-1 text-sm text-gray-500"><i className="fas fa-qrcode text-primary-500"></i> QR Attendance</span>
+              <span className="inline-flex items-center gap-1 text-sm text-gray-500"><i className="fas fa-headset text-primary-500"></i> 24/7 Support</span>
+            </div>
+          </div>
+          <div className="fade-up relative flex justify-center">
+            <div className="hero-image-wrap w-full max-w-md">
+              <img src="hero.jpg" alt="Student celebrating graduation" loading="eager" />
+              <div className="hero-image-overlay">
+                <div className="stat"><div className="value">90+</div><div className="label">Students</div></div>
+                <div className="divider"></div>
+                <div className="stat"><div className="value">95%</div><div className="label">Attendance</div></div>
+              </div>
+              <div className="floating-card floating-card-1">
+                <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center"><i className="fas fa-users text-primary-500 text-sm"></i></div>
+                <div><p className="text-xs text-gray-500">Students</p><p className="text-sm font-bold text-gray-900">90+</p></div>
+              </div>
+              <div className="floating-card floating-card-2">
+                <div className="w-9 h-9 bg-green-100 rounded-full flex items-center justify-center"><i className="fas fa-check text-green-600 text-sm"></i></div>
+                <div><p className="text-xs text-gray-500">Attendance</p><p className="text-sm font-bold text-gray-900">95%</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LandingStats() {
   return <section className="py-8 bg-white border-y border-gray-100">
     <div className="max-w-4xl mx-auto px-4">
