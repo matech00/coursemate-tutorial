@@ -112,13 +112,14 @@ Other HTML files include legacy/test/alternate entry files such as `react.html`,
 - [ ] Distinguish tutorial student, logbook-only buyer, admin, super admin, and Instant Seller.
 
 ### Batch 3 — Tutorial student experience
-- [ ] Dashboard and metrics.
-- [ ] Profile and profile completion.
-- [ ] Attendance.
-- [ ] Payment history.
-- [ ] QR code and ID card.
-- [ ] Settings and notifications.
-- [ ] Enforce paid/active tutorial access without blocking logbook-only accounts from their own order journeys.
+- [x] Dashboard and metrics (source-level guard present).
+- [x] Profile and profile completion (source-level guard present).
+- [x] Attendance (source-level guard present).
+- [x] Payment history (tutorial-student eligibility check added).
+- [x] QR code and ID card (tutorial and paid/active access checks added).
+- [x] Settings and notifications (source-level guard present).
+- [x] Apply tutorial-student eligibility checks to dashboard, profile, attendance, settings, QR, and ID-card routes; payment history remains available to tutorial students while unpaid users are redirected to enrolment only from gated features.
+- [ ] Verify role redirects and payment access with safe test accounts; do not use live customer records.
 
 ### Batch 4 — Logbook buyer experience
 - [ ] Shop/catalogue and product selection.
