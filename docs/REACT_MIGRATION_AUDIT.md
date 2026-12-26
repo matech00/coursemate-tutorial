@@ -246,3 +246,6 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 - [ ] Recheck that announcement sending is only triggered by an explicit admin form submission; no real emails have been sent during migration.
 
 **Commits:** Payments `4d2f92e9c1b127db1d66df8a9d748f4523796bcc`; Attendance `517559f746842be3dedd16bc97dc172bfa513d1f`; Announcements `9dc624350390fb5dbbb9dfc9d0540d9901883a40`, all on `react-migration`.
+
+
+**Attendance finalization follow-up:** Restored the legacy end-session sequence in React: calculate the summary using active paid/monthly students, call the existing authenticated `/api/send-notifications` endpoint on an explicit admin end-session action, insert the `email_logs` admin lock record, and refresh attendance. No notification endpoint was called during development. Follow-up commit: `f382d18f7b9d9a34cb0bcf393de0dde2fe7e4d93`; its CI run is pending. Browser-level verification and a safe non-delivery test remain outstanding.
