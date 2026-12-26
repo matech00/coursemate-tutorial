@@ -99,7 +99,8 @@ function LoginPage() {
 }
 
 function RegisterPage() {
-  const source = new URLSearchParams(window.location.search).get("source") || "tutorial";
+  const requestedSource = new URLSearchParams(window.location.search).get("source");
+  const source = requestedSource === "logbook" ? "logbook" : "tutorial";
   const isTutorial = source !== "logbook";
   const [fullName,setFullName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [phone,setPhone]=useState("");
   const [department,setDepartment]=useState(""); const [program,setProgram]=useState(""); const [level,setLevel]=useState("");
