@@ -1,92 +1,15 @@
 import { useEffect, useState } from "react";
-
-const CART_KEY = "logbookCart";
-const readCart = () => {
-  try {
-    const value = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch { return []; }
-};
-const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-}[char]));
-
-export default function StudentLogbookCart() {
-  const [cart, setCart] = useState(readCart);
-
-  useEffect(() => {
-    const renderNavbar = () => {
-      const isTutorialStudent = localStorage.getItem("isTutorialStudent") === "true";
-      const adminEmail = localStorage.getItem("adminEmail");
-      const isMobile = window.innerWidth < 640;
-      let html = "";
-      if (adminEmail) {
-        html += '<a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> Admin</a>';
-        html += '<a href="/admin/print-orders.html"><i class="fas fa-print"></i> Print Queue</a>';
-        html += '<a href="#" data-cart-logout><i class="fas fa-sign-out-alt"></i> Logout</a>';
-      } else if (isTutorialStudent) {
-        html += '<a href="../../student/dashboard.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a>';
-        html += '<a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-        html += '<a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>';
-        if (!isMobile) html += '<a href="#" data-cart-logout><i class="fas fa-sign-out-alt"></i> Logout</a>';
-      } else {
-        html += '<a href="../../index.html"><i class="fas fa-home"></i> Home</a>';
-        html += '<a href="shop.html"><i class="fas fa-book"></i> Shop</a>';
-        html += '<a href="my-orders.html"><i class="fas fa-list"></i> My Orders</a>';
-        html += '<a href="../../login.html"><i class="fas fa-sign-in-alt"></i> Login</a>';
-        if (!isMobile) html += '<a href="../../register.html"><i class="fas fa-user-plus"></i> Register</a>';
-      }
-      const navLinks = document.getElementById("navLinks");
-      if (navLinks) navLinks.innerHTML = html;
-    };
-    const handleResize = () => renderNavbar();
-    const handleClick = event => {
-      const logoutLink = event.target.closest("[data-cart-logout]");
-      if (logoutLink) {
-        event.preventDefault();
-        ["studentEmail", "studentName", "isTutorialStudent", "adminEmail"].forEach(key => localStorage.removeItem(key));
-        sessionStorage.clear();
-        window.location.href = "../../index.html";
-      }
-      const removeButton = event.target.closest("[data-remove-code]");
-      if (removeButton) {
-        const next = readCart().filter(item => String(item.code) !== removeButton.dataset.removeCode);
-        localStorage.setItem(CART_KEY, JSON.stringify(next));
-        setCart(next);
-      }
-      const checkoutButton = event.target.closest("[data-proceed-checkout]");
-      if (checkoutButton) window.location.href = "checkout.html";
-    };
-    renderNavbar();
-    window.addEventListener("resize", handleResize);
-    document.addEventListener("click", handleClick);
-    const syncCart = () => setCart(readCart());
-    window.addEventListener("storage", syncCart);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      document.removeEventListener("click", handleClick);
-      window.removeEventListener("storage", syncCart);
-    };
-  }, []);
-
-  const total = cart.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
-  const content = cart.length === 0
-    ? '<div class="empty-state"><i class="fas fa-shopping-cart"></i><h2>Your cart is empty</h2><p>Add some logbooks to get started.</p><a href="shop.html" class="btn btn-primary" style="display: inline-flex; width: auto; padding: 0.75rem 1.75rem;"><i class="fas fa-book"></i> Browse Logbooks</a></div>'
-    : '<div class="cart-card">' + cart.map(item =>
-        '<div class="cart-item"><div class="info"><div class="code">' + escapeHtml(item.code) +
-        '</div><div class="name">' + escapeHtml(item.name) +
-        '</div><div class="price">₦' + (Number(item.price) || 0).toLocaleString() +
-        '</div></div><button class="remove-btn" data-remove-code="' + escapeHtml(item.code) +
-        '" title="Remove" aria-label="Remove ' + escapeHtml(item.code) + '"><i class="fas fa-trash"></i></button></div>'
-      ).join("") +
-      '<div class="total-row"><span class="label">Total (' + cart.length + ' ' + (cart.length === 1 ? 'item' : 'items') +
-      ')</span><span class="value">₦' + total.toLocaleString() + '</span></div>' +
-      '<button class="btn btn-primary" data-proceed-checkout style="margin-top: 1rem;"><i class="fas fa-arrow-right"></i> Proceed to Checkout</button>' +
-      '<a href="shop.html" class="btn btn-outline"><i class="fas fa-plus"></i> Add More Logbooks</a></div>';
-
-  return (
-    <div className="logbook-cart-page">
-      <style>{String.raw`
+const CART_KEY="logbookCart";
+const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value:[];}catch{return[];}};
+const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
+export default function StudentLogbookCart(){
+  const [cart,setCart]=useState(readCart);
+  useEffect(()=>{const sync=()=>setCart(readCart());window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[]);
+  const remove=code=>{const next=cart.filter(item=>String(item.code)!==String(code));localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
+  const isAdmin=Boolean(localStorage.getItem("adminEmail")),isStudent=localStorage.getItem("isTutorialStudent")==="true";
+  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(key=>localStorage.removeItem(key));sessionStorage.clear();window.location.href="../../index.html";};
+  const total=cart.reduce((sum,item)=>sum+(Number(item.price)||0),0);
+  return <div className="logbook-cart-page"><style>{String.raw`
         :root { --bg: #f9fafb; --card: #fff; --text: #111827; --border: #e5e7eb; --muted: #6b7280; --primary: #008751; --primary-light: #E8F5E9; --primary-dark: #006d3f; }
         * { box-sizing: border-box; }
         body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 0; min-height: 100vh; }
@@ -225,28 +148,16 @@ export default function StudentLogbookCart() {
             .cart-item .name { font-size: 0.85rem; }
         }
     `}</style>
-      <div dangerouslySetInnerHTML={{ __html: `<nav class="navbar">
-        <a href="../../index.html" class="brand">Course<span>Mate</span></a>
-        <div class="nav-links" id="navLinks"></div>
-    </nav>
-
-    <div class="container">
-        <div class="page-header">
-            <h1><i class="fas fa-shopping-cart"></i> Your Cart</h1>
-            <p>Review your items and proceed to checkout.</p>
-        </div>
-
-        <div id="cartContent"></div>
-    </div>` }} />
-      <CartContent html={content} />
+    <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">
+      {isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
+    </div></nav>
+    <div className="container"><div className="page-header"><h1><i className="fas fa-shopping-cart"/> Your Cart</h1><p>Review your items and proceed to checkout.</p></div>
+      {cart.length===0?<div className="empty-state"><i className="fas fa-shopping-cart"/><h2>Your cart is empty</h2><p>Add some logbooks to get started.</p><a href="shop.html" className="btn btn-primary" style={{display:"inline-flex",width:"auto",padding:".75rem 1.75rem"}}><i className="fas fa-book"/> Browse Logbooks</a></div>:<div className="cart-card">
+        {cart.map(item=><div className="cart-item" key={item.code}><div className="info"><div className="code">{item.code}</div><div className="name">{item.name}</div><div className="price">{money(item.price)}</div></div><button type="button" className="remove-btn" title="Remove" aria-label={`Remove ${item.code}`} onClick={()=>remove(item.code)}><i className="fas fa-trash"/></button></div>)}
+        <div className="total-row"><span className="label">Total ({cart.length} {cart.length===1?"item":"items"})</span><span className="value">{money(total)}</span></div>
+        <button type="button" className="btn btn-primary" style={{marginTop:"1rem"}} onClick={()=>window.location.href="checkout.html"}><i className="fas fa-arrow-right"/> Proceed to Checkout</button>
+        <a href="shop.html" className="btn btn-outline"><i className="fas fa-plus"/> Add More Logbooks</a>
+      </div>}
     </div>
-  );
-}
-
-function CartContent({ html }) {
-  useEffect(() => {
-    const container = document.getElementById("cartContent");
-    if (container) container.innerHTML = html;
-  }, [html]);
-  return null;
+  </div>;
 }
