@@ -721,6 +721,7 @@ export default function App() {
   if (path.endsWith("/admin/flyer.html")) return <AdminFlyer />;
   if (path.endsWith("/admin/print-orders.html")) return <AdminPrintOrders />;
   if (path.endsWith("/admin/seller-dashboard.html")) return <AdminSellerDashboard />;
+  if (path.endsWith("/admin/settings.html")) return <AdminSettings />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
