@@ -17,6 +17,7 @@ import StudentLogbookReceipt from "./StudentLogbookReceipt.jsx";
 import AdminRedirect from "./AdminRedirect.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import AdminStudents from "./AdminStudents.jsx";
+import AdminPayments from "./AdminPayments.jsx";
 
 const originalHomepageMarkup = String.raw`<!-- ========== FEEDBACK MODAL ========== -->
     <div id="feedbackModal" class="modal-overlay">
@@ -707,6 +708,7 @@ export default function App() {
   if (path.endsWith("/admin-redirect.html")) return <AdminRedirect />;
   if (path.endsWith("/admin/dashboard.html")) return <AdminDashboard />;
   if (path.endsWith("/admin/students.html")) return <AdminStudents />;
+  if (path.endsWith("/admin/payments.html")) return <AdminPayments />;
   useOriginalHomepageBehaviour();
   return <div dangerouslySetInnerHTML={{ __html: originalHomepageMarkup }} />;
 }
