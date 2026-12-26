@@ -26,6 +26,8 @@ export default function StudentProfile(){
         if(!user){window.location.href="/login.html";return;}
         const {data:student,error}=await supabase.from("students").select("*").eq("user_id",user.id).single();
         if(error||!student){if(el("loading-state"))el("loading-state").innerHTML='<p class="text-red-500">Profile not found.</p>';return;}
+        if(student.is_tutorial_student !== true){window.location.replace("/student/logbook/shop.html");return;}
+        if(!["paid","monthly_active"].includes(student.payment_status)){window.location.replace("/payment.html");return;}
         if(!active)return;
         const values={
           "display-name":student.full_name||"—",
