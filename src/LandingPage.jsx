@@ -534,18 +534,6 @@ function useOriginalHomepageBehaviour() {
     document.querySelectorAll(".fade-up").forEach(el => observer ? observer.observe(el) : el.classList.add("visible"));
 
 
-    window.toggleFaq = element => {
-      const answer = element.nextElementSibling;
-      const icon = element.querySelector(".fa-chevron-down");
-      if (!answer) return;
-      answer.classList.toggle("open");
-      const open = answer.classList.contains("open");
-      answer.style.maxHeight = open ? answer.scrollHeight + "px" : "0";
-      if (icon) icon.style.transform = open ? "rotate(180deg)" : "rotate(0)";
-    };
-    const firstFaq = document.querySelector(".faq-question");
-    if (firstFaq) window.toggleFaq(firstFaq);
-
     return () => {
       observer?.disconnect();
       menuButton?.removeEventListener("click", toggleMenu);
