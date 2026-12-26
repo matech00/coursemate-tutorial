@@ -159,10 +159,10 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 
 ## Admin batch — shared client integration (in progress)
 
-- [x] Admin Dashboard now imports the shared `src/lib/supabase.js` client instead of creating/falling back to a separate browser-global client.
-- [x] Admin Student Management now imports the same shared client; its runtime no longer writes a duplicate client onto `window`.
-- [x] Both screens now resolve the signed-in user through `supabase.auth.getUser()` rather than the legacy `window.auth.getCurrentUser()` helper.
-- [x] Logout and admin-role/notification/data queries in these two screens use the shared Supabase session/client.
+- [x] Admin Dashboard now imports the shared `src/lib/supabase.js` client instead of creating/falling back to a separate Supabase client; the shared instance is deliberately bridged into its injected classic-script runtime before execution.
+- [x] Admin Student Management now imports the same shared client; its injected runtime receives that instance through a temporary `window.courseMateSupabase` bridge and no longer creates or writes a duplicate client.
+- [x] Both screens now resolve the signed-in user through the bridged shared client’s `auth.getUser()` rather than the legacy `window.auth.getCurrentUser()` helper.
+- [x] Logout and admin-role/notification/data queries in these two screens use the shared Supabase session/client. The bridge is set before each injected runtime executes and removed on component cleanup.
 - [ ] Replace their injected runtime scripts, inline HTML event handlers, and direct DOM mutations with React state and event handlers.
 - [ ] Verify admin dashboard metrics, super-admin-only revenue visibility, notification actions, student search/filter/detail modal, CSV export, and mobile navigation with safe test accounts.
 - [ ] Remove legacy auth scripts from these HTML entries only after every dependent screen has been migrated and verified.
