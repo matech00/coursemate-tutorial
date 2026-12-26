@@ -27,7 +27,12 @@ UPDATE public.sellers SET password = NULL WHERE password IS NOT NULL;
 -- Public buyers need only the seller display name and referral code.
 REVOKE ALL ON public.sellers FROM anon;
 GRANT SELECT (name, seller_code) ON public.sellers TO anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.sellers TO authenticated;
+-- Browser clients only need the seller fields used by the React UI.
+-- Keep the legacy password column and other internal fields unreadable.
+REVOKE ALL ON public.sellers FROM authenticated;
+GRANT SELECT (id, name, email, seller_code, created_at) ON public.sellers TO authenticated;
+GRANT UPDATE (name, email, seller_code) ON public.sellers TO authenticated;
+GRANT DELETE ON public.sellers TO authenticated;
 
 CREATE POLICY sellers_public_directory
 ON public.sellers
