@@ -278,4 +278,14 @@ For each batch: inspect the legacy behaviour, implement a limited related set of
 
 Commits: PDF template extraction 9c9a87530e483186db07976af879b28401a87918; React Print Orders 4e6e5807c0e68dad02e99502b00cfb996496d374; PDF-Lib entry dependency 64a1d2c55b53995e36ca58ff3e56c011d5328222, all on react-migration.
 
-Still outstanding in this admin group: Super Admin Settings remains on its legacy imperative runtime. Its maintenance/deletion actions must remain explicitly confirmed and must not be run during migration.
+
+### Super Admin Settings — React state migration (browser verification pending)
+
+- [x] Replaced the injected markup and imperative page runtime with React-rendered management sections and state-driven forms.
+- [x] Preserved existing departments, programs, settings, admins, sellers, notifications, attendance, feedback, and logbook_orders table contracts.
+- [x] Preserved department/program management, fee and class-schedule upserts, admin invitation through /api/invite-admin, seller create/update through /api/create-seller and sellers table, seller removal, admin profile/password updates, notifications, theme, reload, and sign-out.
+- [x] Preserved all six maintenance operations behind a dedicated confirmation dialog; no maintenance operation was executed during migration.
+- [ ] Browser-test admin invitation and seller creation only in an approved test setup; no invitations or seller accounts were created during migration.
+- [ ] Verify department/program CRUD, settings persistence, admin/seller editing, notification display, profile update, mobile sidebar, and each maintenance confirmation without executing destructive operations.
+
+Commit: Super Admin Settings React migration 6f49ef4ae04a3835a60099d7854d353d63be1a23, followed by the program selector correction, on react-migration.
