@@ -24,7 +24,7 @@ module.exports = async function handler(req, res) {
         }
         const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
         const { data: order, error } = await db.from('logbook_orders')
-            .select('order_number,student_name,email,matric_number,phone,department,programme,level,student_group,study_centre,logbook_code,logbook_name,amount,status,order_date,delivery_date,referrer_code,order_type')
+            .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
             .eq('order_number', orderNumber).ilike('email', email).maybeSingle();
         if (error || !order) return res.status(404).json({ error: 'No order matched those details.' });
         return res.status(200).json({ success: true, order });
