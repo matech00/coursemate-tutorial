@@ -32,6 +32,7 @@ export default function PaymentPage() {
   useEffect(() => {
     let active = true;
     let redirectTimer;
+    let authenticatedUserId = null;
 
     const notify = (message, type = "info") => {
       if (!active) return;
@@ -49,6 +50,7 @@ export default function PaymentPage() {
           return;
         }
         if (!active) return;
+        authenticatedUserId = currentUser.id;
         setUser(currentUser);
 
         const { data: studentRecord, error: studentError } = await supabase
@@ -103,7 +105,7 @@ export default function PaymentPage() {
     initialize();
 
     const handlePopState = () => {
-      if (user) {
+      if (authenticatedUserId) {
         window.location.href = "/payment.html";
         notify("Please complete your payment to access the dashboard.", "warning");
       }
