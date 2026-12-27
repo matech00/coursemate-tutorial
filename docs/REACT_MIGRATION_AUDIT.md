@@ -1031,3 +1031,8 @@ The React Google callback now checks the `sellers` table after Admin/Super Admin
 ### Generic account redirect role parity — 27 December 2026
 
 Updated `AdminRedirect` to check roles in the same order as login: Admin/Super Admin, Instant Seller, then student. Instant Sellers now reach their seller dashboard. An authenticated account without a student row is sent to the normal registration recovery form rather than the Google-only Complete Profile page. Existing student routing is retained. This is a source-level change; no live account was used to test it.
+
+
+### Registration recovery role isolation — 27 December 2026
+
+Registration recovery now checks Admin/Super Admin and Instant Seller records before offering a missing-student registration form. Those accounts are routed to their own dashboards; the submit handler also rejects attempts to use an administrator or seller account to create a student row. Role lookup errors stop the flow with an error rather than treating an unavailable role query as a missing account. This is a client-side workflow safeguard, not a replacement for database authorization policies.
