@@ -1,24 +1,24 @@
 # CourseMate React Migration — Audit & Controlled Work Plan
 
 **Branch:** `react-migration`  
-**Audit baseline:** `8d2d3d4b4ffe9b0e1fc03557e0fe60dbff744bc4`  
+**Latest reviewed branch head:** `08a22d9bbd682e061b6b43aa35044f408c6996d0`  
 **Production branch:** `main` (must remain untouched)  
 **Production URL:** https://coursemate-tutorial.vercel.app/
 
-## Current migration snapshot — 26 December 2026
+## Current migration snapshot — 27 December 2026
 
-This section supersedes the original baseline findings and older batch notes below wherever they conflict. Older entries are retained as historical implementation records, not as a claim that the work is still pending.
+This snapshot supersedes older status notes below wherever they conflict. Older entries remain as historical implementation records.
 
-- The React route map now covers the main public/authentication, tutorial-student, logbook, admin, super-admin, and Instant Seller HTML routes listed in the inventory.
-- React state/JSX implementations now exist for the landing page, authentication/account lifecycle, payment page, student pages, logbook shop/cart/checkout/quick-buy/confirmation/my-orders/receipt, admin pages, and seller dashboard. Receipt was reviewed and was already state-driven.
-- Recent cleanup removed duplicate legacy Supabase/auth/app script includes from the migrated admin HTML shells, the payment and admin-redirect shells, and the logbook Quick Buy/Confirmation/My Orders/Receipt shells. Page-specific third-party dependencies still used by React remain in place.
-- Admin Redirect now reuses the shared Supabase client.
-- GitHub Actions builds have passed for multiple migration batches, including Student Attendance/QR/ID Card, Logbook Checkout, Quick Buy stylesheet correction, Confirmation/My Orders, Admin Flyer, and Payment Page history-guard correction. The latest HTML-shell cleanup has not yet been confirmed by a fresh GitHub Actions run.
-- The Vercel preview remains blocked by its build-rate limit. This does not stop branch development. No React code has been merged to `main`; production remains unchanged.
-- The main migration gap is no longer creating the page components; it is reconciling legacy features and API contracts, then performing complete browser-based regression testing and fixing any differences. Instructor functionality remains unconfirmed because no dedicated instructor route was found in the original route inventory.
-- Security review, tracked-secret verification/rotation, legacy dependency cleanup, role/access verification, visual consistency, and owner acceptance testing remain outstanding.
+- The React route map and page implementations cover the main public/authentication, tutorial-student, logbook, admin, super-admin, and Instant Seller areas. The remaining work is feature parity, workflow validation, and regression correction—not a fresh start.
+- The homepage parity deep check confirms the rendered section order and primary image assets match the legacy homepage. The FAQ's initial state was corrected so all answers start collapsed, matching the original.
+- The latest reviewed React branch head has a successful GitHub Actions build. This verifies compilation/build only; it does not certify browser workflows.
+- The latest Vercel deployment for `react-migration` is READY at https://coursemate-tutorial-5r29o41fo-matechs-projects-fd059a04.vercel.app (commit `08a22d9`). This is a preview deployment, not production.
+- Current branch comparison: `react-migration` is 367 commits ahead of `main`, with 0 commits behind. No migration changes have been merged to `main`.
+- A targeted historical review of the removed `coursemate-backend/.env` path found only `SUPABASE_URL` and `SUPABASE_ANON_KEY` variable names in its sole recorded commit; it did not contain a service-role key by variable name. This is not a complete repository-history secret scan. Continue checking other historical files and credential exposure without printing values.
+- Full browser-based regression testing remains outstanding: authentication, role redirects, payments in test mode, logbook purchase/receipt, attendance/QR, admin workflows, responsive layouts, and accessibility. The homepage is not yet visually/browser certified.
+- Security review items remain open where noted below, including guest API abuse protection, RLS policy review, and identifying external callers of legacy attendance Edge Functions before any retirement or configuration change.
 
-**Current branch comparison at this update:** `react-migration` is 289 commits ahead of `main`, with no commits behind. Keep `main` and the production URL untouched until the owner explicitly approves cutover.
+Keep `main` and the production URL untouched until the owner explicitly approves cutover.
 
 ## Migration rules
 
