@@ -746,3 +746,14 @@ No form was submitted, no authentication attempted, no customer data fetched, an
 - [ ] Continue role-based API tests with synthetic/test accounts and controlled non-mutating requests only.
 
 No valid attendance-notification request was sent and no email, database query, or user data mutation was triggered by this source change.
+
+
+### Full HTML entry-point static smoke check — 27 December 2026
+
+- [x] Enumerated the repository HTML entry files and requested all 37 application/test HTML paths from the latest READY React preview. Every path returned HTTP 200 with `text/html; charset=utf-8`.
+- [x] Checked the root, login, registration, payment, admin dashboard, student dashboard, admin redirect, complete-profile, password reset, Google callback, admin management, student profile/attendance/payments/QR/ID, all logbook pages, and the retained legacy/test HTML entry files.
+- [x] Reconfirmed the emitted favicon asset returns HTTP 200 with `image/png`; the checked entry shells reference the emitted asset path.
+- [ ] This is an HTTP/static-entry check only. It does not execute React or prove hydration, page rendering, JavaScript console health, authenticated routing, responsive layout, database reads/writes, or interactive behavior. A real browser session and test accounts are still required for end-to-end verification.
+- [ ] Vercel runtime error/log retrieval was attempted for the preview but the connected Vercel API returned HTTP 403 for the runtime-log permission. No runtime-error-free conclusion can be made from that unavailable data.
+
+The smoke check used GET requests only. No sign-in, forms, payments, orders, emails, notifications, or database mutations were triggered.
