@@ -55,7 +55,7 @@ export default function PaymentPage() {
 
         const { data: studentRecord, error: studentError } = await supabase
           .from("students")
-          .select("payment_status, student_id")
+          .select("payment_status, student_id, is_tutorial_student")
           .eq("user_id", currentUser.id)
           .maybeSingle();
 
@@ -66,6 +66,10 @@ export default function PaymentPage() {
           redirectTimer = window.setTimeout(() => {
             window.location.href = "/register.html";
           }, 1500);
+          return;
+        }
+        if (studentRecord.is_tutorial_student !== true) {
+          window.location.replace("/student/logbook/shop.html");
           return;
         }
         setStudent(studentRecord);
