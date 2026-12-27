@@ -1,21 +1,14 @@
+const applyCors = require('./_cors');
 const { createClient } = require('@supabase/supabase-js');
 
-const ALLOWED_ORIGIN = 'https://coursemate-tutorial.vercel.app';
 
 function send(res, status, body) {
     return res.status(status).json(body);
 }
 
 module.exports = async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Vary', 'Origin');
-
-    if (req.headers.origin && req.headers.origin !== ALLOWED_ORIGIN) {
-        return send(res, 403, { error: 'Origin not allowed' });
-    }
-    if (req.method === 'OPTIONS') return res.status(204).end();
+    if (!applyCors(req, res, 'POST, OPTIONS', 'Content-Type, Authorization')) return res.status(403).json({ error: 'Origin not allowed.' });
+if (req.method === 'OPTIONS') return res.status(204).end();
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST, OPTIONS');
         return send(res, 405, { error: 'Method not allowed' });
