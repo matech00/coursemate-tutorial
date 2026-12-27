@@ -877,3 +877,31 @@ All database queries in this section were read-only. No function was invoked and
 - [ ] Continue searching for external scheduled callers beyond the currently available log window. Do not disable legacy Edge Functions based only on the absence of calls in the last 24 hours.
 
 The latest successful GitHub Actions build corresponds to the API cleanup/CORS code batch. Subsequent commits in this audit section are documentation-only. The live production branch was not modified.
+
+
+### Follow-up API abuse-resistance and homepage parity review — 27 December 2026
+
+**Public endpoint review (source-level; no live requests that create data or send messages):**
+
+- `POST /api/create-logbook-order` is unauthenticated by design for guest buyers. It validates order fields and recomputes prices from the logbook catalogue, but has no durable per-client rate limit or idempotency key. Automated requests could create pending-order noise and consume database resources. The seller-directory `GET` is public and returns only seller code/name; keep this response limited to those fields.
+- `POST /api/lookup-logbook-order` is unauthenticated and requires both order number and email. This is a reasonable possession check, but there is no durable attempt limit; it should be throttled to reduce enumeration/brute-force attempts. Keep responses generic and avoid widening returned personal/order fields.
+- `POST /api/send-email` permits unauthenticated feedback delivery to the CourseMate mailbox. The handler bounds field lengths and escapes HTML, but has no durable rate limit or anti-automation control. The React feedback flow also writes to the Supabase `feedback` table directly, then invokes this mail endpoint; the email call's failure is intentionally non-fatal. Confirm this dual-write behavior is still intended before changing it.
+- `POST /api/send-announcement` and `POST /api/send-notifications` are authenticated and check the Admin/Super Admin role before privileged work. They are not guest endpoints; retain role checks and add operational limits for bulk email/notification volume as a separate admin safeguard.
+- CORS origin checks are not authentication and do not prevent direct non-browser requests. Do not treat the existing allowlist as rate limiting.
+
+**Rate-limit design recommendation (proposal only; NOT implemented):**
+
+1. Use an atomic, database-backed rate-limit operation so limits survive Vercel cold starts and multiple instances. A future reviewed migration/RPC should store only a keyed hash of the client identity, endpoint bucket, and time window; do not store raw IP addresses or email addresses in the limiter.
+2. Derive client identity only from Vercel's trusted request metadata (not arbitrary client-supplied forwarding headers); use a keyed HMAC with a server-only secret and a short retention window. If the hosting platform cannot provide a trustworthy client IP, use an approved managed rate-limit service instead.
+3. Initial conservative policy for review: order creation 5 attempts / 10 minutes per client key; order lookup 10 attempts / 10 minutes per client key plus a stricter per-order/email-derived hashed key; feedback 3 submissions / hour per client key. These are starting values, not live configuration. Return HTTP 429 with `Retry-After` and avoid revealing whether an order/email exists.
+4. Ensure the limiter is atomic under concurrency, has bounded storage/cleanup, fails closed for the guest write/lookup routes if the limiter is unavailable, and has tests for concurrent requests, window rollover, spoofed headers, and expiry. Do not add a client-side-only counter.
+5. No table, RPC, policy, Auth setting, or Edge Function has been changed. A SQL migration and rollback plan must be reviewed and explicitly approved before applying anything to the connected Supabase project.
+
+**Original homepage parity checkpoint:**
+
+- Compared `main:index.html` with `react-migration:src/LandingPage.jsx`. The React implementation includes the primary navigation, hero, services, about, programs, FAQ, feedback/contact, and footer-related content, but the source files differ substantially in size (about 54.6 KB original vs 34.9 KB React). Presence of section headings is not proof of content/interaction parity.
+- The React homepage has a dedicated benefits section and testimonial section; these should be checked against the exact original section order and copy rather than assumed to be additions approved by the owner.
+- The React feedback implementation directly inserts into Supabase `feedback` and then calls `/api/send-email`; verify the legacy feedback flow's exact persistence and notification behavior before considering this complete.
+- The homepage is therefore **not yet certified as a faithful reproduction**. Next verification must compare section order, copy, image assets, responsive mobile menu behavior, FAQ interaction, feedback success/error modal, and footer links side-by-side. Do not replace the homepage with a newly designed version.
+
+**Safety boundary:** This review was read-only. No order, feedback, email, payment, notification, account, database schema, RLS policy, Auth setting, or Edge Function was modified or triggered. Production `main` and the production URL remain untouched.
