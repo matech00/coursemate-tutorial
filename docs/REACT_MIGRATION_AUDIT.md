@@ -757,3 +757,15 @@ No valid attendance-notification request was sent and no email, database query, 
 - [ ] Vercel runtime error/log retrieval was attempted for the preview but the connected Vercel API returned HTTP 403 for the runtime-log permission. No runtime-error-free conclusion can be made from that unavailable data.
 
 The smoke check used GET requests only. No sign-in, forms, payments, orders, emails, notifications, or database mutations were triggered.
+
+
+### Preview confirmation and route inventory — 27 December 2026
+
+- [x] User confirmed the latest React preview now loads and is working at the startup level after the automatic JSX runtime fix. This is user-observed page availability, not an assertion that every screen or interaction is complete.
+- [x] Re-enumerated HTML entry points on `main` and `react-migration`. All 35 HTML paths present on production `main` are also present on the migration branch. The two additional migration-branch HTML files are `react.html` (migration entry) and `student/dashboard-legacy.html` (retained legacy reference).
+- [x] Reviewed the React route dispatcher. It maps the landing page, login/registration/password flows, Google callback, payment, student dashboard/profile/attendance/settings/payments/QR/ID, all logbook routes, admin pages, seller dashboard, and admin redirect to React components. The legacy PDF test page remains a retained HTML entry rather than a production application route.
+- [ ] Full browser parity review remains outstanding: original landing-page visual/content parity, desktop and mobile navigation, login and registration UX, password recovery, Google sign-in callback, role-based redirects, and all authenticated dashboards/actions. The user has explicitly chosen to complete migration work first and perform the broader review/correction pass afterward.
+- [ ] Initial source comparison has identified homepage polish/parity items to carry into that post-migration review, including non-brand purple/blue section accents and checking the navigation's logged-in state and destination behavior. These are recorded for the review pass rather than treated as migration blockers in this batch.
+- [ ] Do not merge into `main` or deploy React to the production URL until the migration is complete, the post-migration review has been performed, and the user explicitly approves release.
+
+No production files, database records, payment flows, user accounts, email, or notification operations were changed during this inventory.
