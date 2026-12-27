@@ -976,3 +976,14 @@ The partial unique index preserves multiple NULL values for unpaid orders while 
 5. Rollback, only if required: `DROP INDEX IF EXISTS public.logbook_orders_payment_reference_unique;`. This removes enforcement and reopens the concurrency risk; it does not restore or alter any order data.
 
 **Safety boundary:** The code changes are confined to `react-migration`. No live SQL/DDL was executed, no index was created, and no payment, order, email, notification, or account operation was triggered. Production `main` and the production URL remain untouched.
+
+
+### Authentication preview-origin parity fix — 27 December 2026
+
+Compared the React authentication implementation with the legacy production files. The React forgot-password flow had hard-coded the production reset URL, and the Google fallback link also hard-coded the production callback URL. That meant auth attempts initiated from a Vercel Preview could return users to production instead of the preview being tested.
+
+- Updated password-reset redirect to use the current origin plus `/reset-password.html`.
+- Updated the Google fallback authorization URL to encode the current origin plus `/google-success.html`.
+- On the production domain, these resolve to the existing production callback paths; on a Preview domain, they preserve the Preview origin, subject to Supabase's configured redirect allowlist.
+- No OAuth flow, password reset email, or account operation was triggered during this source change.
+- Browser verification and Supabase redirect-allowlist confirmation remain outstanding. This is not a claim that preview OAuth/password reset is now fully operational.
