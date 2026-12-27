@@ -53,7 +53,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             const message = String(body.message || '').trim().slice(0, 10000);
             if (!name || !validEmail(email) || !subject || !message) return res.status(400).json({ error: 'Please provide valid feedback details.' });
             if (!await enforceRateLimit(req, res, { route: 'feedback-ip', limit: 3, windowSeconds: 3600 })) return;
-            if (!await enforceRateLimit(req, res, { route: 'feedback-email', identity: email.toLowerCase(), limit: 3, windowSeconds: 3600 })) return;
+            if (!await enforceRateLimit(req, res, { route: 'feedback-email', identity: email.toLowerCase(), includeIp: false, limit: 3, windowSeconds: 3600 })) return;
             const safe = [name, email, subject, message].map(escapeHtml);
             await mailer.sendMail({
                 from: '"CourseMate Tutorial" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL, replyTo: email,
