@@ -115,6 +115,10 @@ function RegisterPage() {
     } catch(err){ if(active) setError("Could not load departments. Please refresh. "+err.message); }
     const {data:{user}}=await supabase.auth.getUser();
     if(!active||!user) return;
+    const {data:admin}=await supabase.from("admins").select("role").eq("user_id",user.id).maybeSingle();
+    if(admin){window.location.href=admin.role==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html";return;}
+    const {data:seller}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
+    if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
     const {data:student}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
     if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
     else if(student?.is_tutorial_student===false){ localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
@@ -143,6 +147,12 @@ function RegisterPage() {
       if(currentUserError)throw currentUserError;
       if(currentUser){
         if((currentUser.email||"").toLowerCase()!==email.trim().toLowerCase())throw new Error("Please use the email address of the signed-in account.");
+        const {data:existingAdmin,error:adminLookupError}=await supabase.from("admins").select("user_id").eq("user_id",currentUser.id).maybeSingle();
+        if(adminLookupError)throw adminLookupError;
+        if(existingAdmin)throw new Error("This account belongs to an administrator. Please use the admin dashboard.");
+        const {data:existingSeller,error:sellerLookupError}=await supabase.from("sellers").select("user_id").eq("user_id",currentUser.id).maybeSingle();
+        if(sellerLookupError)throw sellerLookupError;
+        if(existingSeller)throw new Error("This account belongs to an Instant Seller. Please use the seller dashboard.");
         const {data:existingStudent,error:lookupError}=await supabase.from("students").select("user_id").eq("user_id",currentUser.id).maybeSingle();
         if(lookupError)throw lookupError;
         if(existingStudent)throw new Error("This account is already registered. Please login.");
