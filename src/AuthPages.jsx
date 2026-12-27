@@ -158,7 +158,6 @@ function RegisterPage() {
         const {data:existingStudent,error:lookupError}=await supabase.from("students").select("user_id").eq("user_id",user.id).maybeSingle();
         if(lookupError)throw lookupError;
         if(existingStudent)throw new Error("Account exists. Please login.");
-        user=signInData.user;
       }else{
         user=data.user;
         if(!user)throw new Error("User creation failed.");
@@ -300,7 +299,7 @@ function CompleteProfilePage() {
         if(!user){window.location.href="/login.html";return;}
         const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
         if(studentError) throw studentError;
-        const isGoogleUser=user.app_metadata?.providers?.includes("google")===true;
+        const isGoogleUser=user.app_metadata?.provider==="google";
         const isLogbookEnrollment=student?.is_tutorial_student===false&&source==="tutorial";
         if(!isGoogleUser&&!isLogbookEnrollment){
           if(!student)window.location.replace("/register.html?source=tutorial&resume=1");
