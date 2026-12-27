@@ -836,3 +836,18 @@ This was a source-only review. No Vercel environment variables, CORS rules, data
 - [ ] Complete a full Git history secret scan using a method that never prints credential values. The removed nested `.env` contained only the public project URL and anon key in the current tree; history review remains separate.
 
 The cleanup and API compatibility changes are limited to `react-migration`. No database schema/policy changes, Vercel environment-variable changes, real payments, emails, invitations, orders, or notification sends were performed.
+
+
+### Supabase Edge Function review — 27 December 2026
+
+- [x] Inspected the deployed source of `send-attendance-notification` and `send-admin-summary` in the connected Supabase project. Both are ACTIVE and have gateway JWT verification enabled.
+- [x] `send-attendance-notification` uses the service-role key to read active students and attendance, insert notifications, and send bulk attendance emails. Its handler does not independently verify that the JWT belongs to an Admin or Super Admin. Any authenticated user who can reach the function may be able to trigger the bulk workflow. The function also returns wildcard CORS headers.
+- [x] `send-admin-summary` accepts caller-supplied recipient, subject, and message fields and forwards them to an external Google Apps Script endpoint. It does not independently verify an Admin or Super Admin role. JWT verification only establishes that a valid Supabase user token was presented; it is not role authorization.
+- [x] The current React attendance screen uses the Vercel `/api/send-notifications` handler, which checks Admin/Super Admin role. Repository search did not find current frontend calls to either deployed Edge Function.
+- [ ] Identify whether a database routine, external scheduler, Apps Script, or manual integration still calls these functions. Do not disable, redeploy, or change JWT settings until dependencies are confirmed.
+- [ ] If retained, enforce Admin/Super Admin authorization inside each privileged Edge Function and validate all input fields. Restrict CORS to the intended origins as defence in depth; do not treat CORS as authorization.
+- [ ] Review the database `send_attendance_summary()` routine and its `pg_net` invocation together with the deployed Edge Function gateway requirements. The inspected SQL request did not include a user Authorization JWT, so the current call path may fail at the JWT gateway. Do not add a service-role bearer token to SQL or make the function public as a workaround.
+- [x] Supabase security checks currently report two warnings: leaked-password protection is disabled, and `pg_net` is installed in the `public` schema. These are recorded for review; neither setting was changed.
+- [ ] Complete a controlled dependency/traffic review and decide whether the old Edge Functions should be secured, replaced by the Vercel API, or retired. No live notification, email, or Edge Function invocation was performed during this audit.
+
+These are live-project findings only. No Edge Function, database routine, Auth setting, extension, or project configuration was changed.
