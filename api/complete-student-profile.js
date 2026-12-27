@@ -29,9 +29,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         return send(res, 400, { error: 'Please provide a valid phone number, department, program and level.' });
     }
 
-    const SUPABASE_URL = 'https://mbniynyvcxzspjmzgovp.supabase.co';
-    const { SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-    if (!SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+    const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
         console.error('Student profile API is not configured.');
         return send(res, 500, { error: 'Profile service is temporarily unavailable.' });
     }
