@@ -1007,3 +1007,17 @@ Reviewed the React auth routes and compared the login/registration/callback beha
 The requested product rule is that Complete Profile is for Google sign-up/onboarding only, while normal email/password registration should collect its profile details in the registration form and proceed to payment. The current React normal-registration success path follows that rule, but the no-student password-login fallback and the logbook-buyer `enroll-tutorial` path can still reach Complete Profile. This fallback also existed in legacy production, so changing it is a product-flow correction rather than a React-only regression. A safe correction must distinguish a verified Google callback from an ordinary signed-in session and must separately define how an existing logbook-only buyer converts to a tutorial student; do not simply block the page or redirect every such user without preserving the conversion path.
 
 **Safety:** This was a source review only. No accounts were created, no sign-in/OAuth flow was run, no database data or schema was changed, and production `main` remains untouched.
+
+
+### Complete Profile eligibility and registration recovery — 27 December 2026
+
+Implemented on `react-migration`:
+
+- Email/password login with no `students` row now returns to the normal registration form in resume mode instead of sending the account to Complete Profile.
+- The registration page recognizes a signed-in email/password account with no student row, pre-fills available account details, and lets the user finish the normal registration fields without requiring them to re-enter a password.
+- The registration page routes an account whose active Supabase provider is Google to the Google onboarding page. Existing tutorial students and logbook-only buyers retain their respective dashboard/shop routing.
+- Complete Profile now checks the active Supabase account provider. Accounts that are neither Google-authenticated nor existing logbook buyers explicitly enrolling in the tutorial are redirected away.
+- The Complete Profile API independently enforces the same eligibility rule before any privileged write: active Google provider, or an existing logbook-only student row with explicit tutorial enrollment intent. A client-side route or query parameter alone is not trusted.
+- The API continues to preserve the logbook-buyer conversion behavior and starts tutorial payment status at `pending`. Existing tutorial payment status is preserved.
+
+**Verification status:** Source-level review completed after the edits. GitHub Actions build check was queued for the preceding code commit; a new run is expected for the latest commit. No browser sign-in, OAuth, registration, API write, payment, email, or database operation was executed. Browser-level verification remains required, including Google OAuth provider metadata behavior and the logbook-buyer conversion path. No production branch or live Supabase schema was changed.
