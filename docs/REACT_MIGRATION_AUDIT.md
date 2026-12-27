@@ -1021,3 +1021,8 @@ Implemented on `react-migration`:
 - The API continues to preserve the logbook-buyer conversion behavior and starts tutorial payment status at `pending`. Existing tutorial payment status is preserved.
 
 **Verification status:** Source-level review completed after the edits. GitHub Actions build check was queued for the preceding code commit; a new run is expected for the latest commit. No browser sign-in, OAuth, registration, API write, payment, email, or database operation was executed. Browser-level verification remains required, including Google OAuth provider metadata behavior and the logbook-buyer conversion path. No production branch or live Supabase schema was changed.
+
+
+### Google OAuth Instant Seller routing — 27 December 2026
+
+The React Google callback now checks the `sellers` table after Admin/Super Admin and before the student lookup. A Google-authenticated Instant Seller is sent to the existing seller dashboard instead of being treated as a new tutorial student. Seller code/name/email session labels are populated for compatibility with existing UI. This corrects a role-routing gap in the React callback; the legacy callback did not perform this seller lookup. No seller account was modified or created.
