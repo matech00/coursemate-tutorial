@@ -1,5 +1,6 @@
 const applyCors = require('../lib/api-cors');
 const { createClient } = require('@supabase/supabase-js');
+const enforceRateLimit = require('../lib/api-rate-limit');
 
 const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
@@ -18,6 +19,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         if (!orderNumber || orderNumber.length > 100 || !validEmail(email)) {
             return res.status(400).json({ error: 'Enter a valid order number and email address.' });
         }
+        if (!await enforceRateLimit(req, res, { route: 'lookup-logbook-order-ip', limit: 10, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'lookup-logbook-order-pair', identity: orderNumber.toUpperCase() + ':' + email, limit: 5, windowSeconds: 600 })) return;
         const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
         const { data: order, error } = await db.from('logbook_orders')
             .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
