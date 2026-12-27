@@ -39,15 +39,26 @@ Migration: `finish_students_rls_jwt_initplan`
 
 Adjusted the student insert policy to use `(SELECT auth.jwt()) ->> 'email'`, matching Supabase's documented init-plan pattern.
 
-Verification: the Supabase performance advisor no longer reports the `auth_rls_initplan` warning. The policy definitions were queried after migration and show the rewritten expressions.
+Verification: the Supabase performance advisor no longer reports the `auth_rls_initplan` warning.
+
+### 4. Consolidate overlapping permissive RLS policies
+Migration: `consolidate_permissive_rls_policies`
+
+Split seven admin `FOR ALL` policies into equivalent INSERT, UPDATE, and DELETE policies, leaving the existing dedicated SELECT policies to handle reads. Combined the two logbook-order SELECT paths into one policy that allows either a course admin or the owning seller to read the matching orders.
+
+Tables updated: `announcements`, `attendance`, `departments`, `logbooks`, `programs`, `settings`, `sellers`, and `logbook_orders`.
+
+Verification: the Supabase performance advisor no longer reports the `multiple_permissive_policies` warning. The advisor now reports only four unindexed foreign keys and two unused-index notices under performance.
 
 ## Remaining findings / deferred work
 
 - Leaked-password protection remains unavailable on the project's current Supabase plan; the advisor warning is expected until the plan supports it.
 - `pg_net` remains installed in `public`. It was not moved because the legacy `public.send_attendance_summary()` function references its `net` API; moving the extension without a dependency-aware migration could break that function.
 - The `api_rate_limits` table intentionally has RLS enabled with no client policies and no `anon` / `authenticated` table grants. Its RPC is restricted to the server-side `service_role`.
-- Eight multiple-permissive-policy performance warnings remain. These require careful splitting/combining of policies while preserving intended read and admin access.
-- Four foreign-key indexes are recommended by the performance advisor. Two indexes are marked unused; they were not dropped because current usage statistics do not prove they are unnecessary.
+- Four foreign-key indexes are recommended: `announcements.sent_by`, `attendance.user_id`, `payments.student_id`, and `programs.department_id`. They are performance improvements, not access-control fixes.
+- Two indexes are marked unused. They were not dropped because current usage statistics do not prove they are unnecessary.
 - No authenticated end-to-end browser tests were run as part of these database operations. Student, seller, admin, and super-admin workflows still require role-based testing.
+
+The security advisor currently reports no critical findings. Its remaining warnings are leaked-password protection (plan-gated) and `pg_net` being in `public`; the RLS-without-policy notice for `api_rate_limits` is intentional and backed by zero client grants.
 
 No rows were deleted or modified. No payments, emails, notifications, or orders were triggered.
