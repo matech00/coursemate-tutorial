@@ -931,3 +931,48 @@ A read-only inspection compared the payment verification handlers with the conne
 - **Not applied:** no SQL, index, schema, order, or payment data was changed. This requires owner approval before applying to the connected Supabase project. A reviewed migration and rollback plan should be prepared before execution.
 
 The public feedback endpoint in `api/send-email.js` and guest logbook order creation/lookup endpoints also remain without durable rate limiting; the existing origin allowlist is not a substitute for request throttling.
+
+
+### Logbook payment-reference uniqueness proposal — 27 December 2026
+
+Follow-up read-only checks of the connected database established the exact column definition and current data shape:
+
+- `public.logbook_orders.payment_reference` is nullable `text`.
+- Current snapshot: 34 NULL values, 37 non-empty populated values, zero blank strings.
+- A grouped duplicate scan over all non-NULL values returned zero duplicate groups.
+- This is a point-in-time preflight only. Re-run the duplicate scan immediately before applying any database change.
+
+**Proposed database change (NOT APPLIED):**
+
+```sql
+-- Preflight: must return zero rows before creating the index.
+SELECT payment_reference, COUNT(*) AS order_count
+FROM public.logbook_orders
+WHERE payment_reference IS NOT NULL
+GROUP BY payment_reference
+HAVING COUNT(*) > 1;
+
+-- Enforce one non-NULL Paystack reference per logbook order.
+CREATE UNIQUE INDEX logbook_orders_payment_reference_unique
+ON public.logbook_orders (payment_reference)
+WHERE payment_reference IS NOT NULL;
+```
+
+The partial unique index preserves multiple NULL values for unpaid orders while enforcing uniqueness for every assigned reference. It also treats an empty string as a value; the current snapshot contains no blank strings. Do not use `IF NOT EXISTS` as a substitute for verifying the existing index definition.
+
+**Application-side compatibility prepared on `react-migration`:**
+
+- `api/verify-logbook-payment.js` now maps PostgreSQL unique-violation code `23505` to HTTP 409 with a safe “reference already linked” response.
+- The instant-sale branch in `api/send-email.js` does the same.
+- Existing pre-checks remain for a friendly early response. The database index, once separately approved and applied, is the final concurrency guard.
+- These handlers do not call Paystack or send emails during this change.
+
+**Apply and rollback plan (requires separate explicit approval):**
+
+1. Re-run the duplicate query above. If any duplicates appear, stop and investigate each affected order; do not automatically delete or rewrite payment records.
+2. Confirm the exact index is absent and verify the intended deployment is connected to the correct Supabase project.
+3. Apply the CREATE UNIQUE INDEX statement during an appropriate low-traffic window. A normal index build can take a write lock; assess table size and operational impact before execution. Do not run it concurrently inside a transaction.
+4. Verify the index in `pg_indexes` and re-run the duplicate scan. Then run the Supabase advisors and test a controlled duplicate-reference insert/update in a disposable test environment, not against real orders.
+5. Rollback, only if required: `DROP INDEX IF EXISTS public.logbook_orders_payment_reference_unique;`. This removes enforcement and reopens the concurrency risk; it does not restore or alter any order data.
+
+**Safety boundary:** The code changes are confined to `react-migration`. No live SQL/DDL was executed, no index was created, and no payment, order, email, notification, or account operation was triggered. Production `main` and the production URL remain untouched.
