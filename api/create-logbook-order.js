@@ -33,7 +33,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         const email = clean(body.email, 254).toLowerCase();
         if (!studentName || !validEmail(email)) return res.status(400).json({ error: 'Enter a valid name and email address.' });
         if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-ip', limit: 5, windowSeconds: 600 })) return;
-        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, limit: 3, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, includeIp: false, limit: 3, windowSeconds: 600 })) return;
 
         const codes = type === 'instant'
             ? [clean(body.logbook_code, 40)]
