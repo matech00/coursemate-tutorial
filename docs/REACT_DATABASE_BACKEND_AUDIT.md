@@ -12,7 +12,7 @@ The React/Vercel API layer generally uses the safer pattern: it validates the Su
 
 However, the connected Supabase project has deployed Edge Functions outside the current repository's API architecture. Several of those functions use privileged credentials or send email without checking that the caller is an administrator. The most serious example, `clever-processor`, can invite an email address and insert an `admin` record using the service-role key. The function has platform JWT verification enabled, but its handler does not authenticate the caller or check an admin role. A valid JWT check is not an admin authorization check.
 
-A second significant issue is the anonymous SELECT policy on `public.sellers`: it grants public access to every column in the table, not just the seller name and code used by the public seller directory. The table includes email, user ID and a legacy password column. At the time of this audit there are two seller rows and neither has a non-empty password value, so this audit does **not** establish that a password has been exposed. It does establish unnecessary public access to seller personal data and a latent exposure if that column is ever populated.
+The sellers table had a stale anonymous SELECT policy, but a follow-up privilege check showed that the `anon` role did **not** have effective table SELECT permission. The policy was therefore not sufficient by itself to expose data. I removed the stale policy and hardened authenticated column-level access so the legacy `password` column cannot be selected by authenticated users.
 
 **Release assessment:** Do not treat the live backend as security-cleared until the Edge Function authorization gaps and public seller-table access have been addressed and verified. No live database or function changes were made during this audit.
 
@@ -50,21 +50,22 @@ Do not rely on `verify_jwt=true`, CORS, or a hidden function URL as authorizatio
 Live database state:
 
 - `public.sellers` has RLS enabled.
-- `anon` has table-level SELECT permission.
-- Policy `sellers_public_directory` grants `SELECT` to `anon` with `USING (true)`.
+- Before remediation, `anon` had **no effective table-level SELECT privilege** (confirmed with `has_table_privilege`), despite a stale `sellers_public_directory` policy existing.
 - The table columns include `id`, `name`, `email`, `password`, `seller_code`, `created_at`, and `user_id`.
 - Two seller records currently exist; zero have a non-empty `password` value.
+- Remediation removed the stale anonymous policy and revoked any table-level privileges from `anon`.
+- Authenticated SELECT was changed from table-level access to column-level SELECT on `id,name,email,seller_code,created_at,user_id`; the legacy `password` column is not selectable.
 
 The policy exposes more than the public directory requires. The React quick-buy flow uses the Vercel GET endpoint `/api/create-logbook-order`, which selects only `seller_code,name` using the server-side client. The Super Admin UI reads the safe seller fields it needs. There is no reason for anonymous clients to read the base sellers table directly.
 
 ### Required remediation
 
-- Revoke anonymous SELECT on `public.sellers`.
-- Keep public seller-directory access through the existing Vercel endpoint, or a dedicated safe view containing only public fields.
-- Review authenticated column privileges so seller and admin screens can read only the fields they require. Do not expose the legacy `password` column.
-- Confirm the public directory still works after the change and that anonymous direct REST queries to `public.sellers` are denied.
+- [x] Remove the stale `sellers_public_directory` policy and revoke any `anon` table privileges.
+- [x] Replace authenticated table-level SELECT with column-level SELECT excluding the legacy `password` field.
+- [x] Verify `anon` cannot SELECT the table, authenticated users cannot SELECT `password`, and authenticated users retain SELECT on `name` and `seller_code`.
+- [ ] Browser-test the public seller directory and authenticated seller/admin screens after the column-level grant change.
 
-No seller data or grants were changed during this audit.
+No seller data was changed.
 
 ## 3. Student billing fields: database trigger currently provides protection
 
@@ -118,13 +119,39 @@ The live `get_issues` checks completed for security, performance and health. Fin
 
 These are not all security vulnerabilities. Prioritize the access-control findings first; optimize policy expressions and indexes in a separate tested change set.
 
-## 8. Safe implementation sequence
+## 8. Remediation performed on 28 December 2026
 
-1. Inventory and secure/retire the active Edge Functions listed above. This is the first priority.
-2. Remove anonymous base-table SELECT from `public.sellers`, retaining the safe public directory endpoint.
-3. Add Storage bucket size/MIME restrictions without breaking avatar uploads.
-4. Implement durable guest-endpoint rate limiting.
-5. Prepare a policy-by-policy RLS optimization migration with rollback SQL.
+### Deployed Edge Function authorization hardening
+
+The following 13 deployed functions were redeployed with in-handler Supabase Auth token validation and a lookup of the caller's `admins.role` using the server-side service client:
+
+- `clever-processor`: Super Admin only.
+- `send-gmail`, `swift-action`, `send-admin-summary`: Admin or Super Admin only.
+- Attendance summary/notification duplicates: `send-attendance-notification`, `super-task`, `hyper-handler`, `super-endpoint`, `swift-responder`, `rapid-api`, `swift-service`, `quick-processor`, `super-responder`: Admin or Super Admin only.
+
+The handlers now fail closed for missing/invalid user JWTs, missing Admin records, or insufficient roles. Request methods and payloads are validated; email payloads are bounded and HTML-escaped. CORS is restricted to the production CourseMate origin. Platform `verify_jwt` remains enabled.
+
+The deployed source files are tracked under `supabase/functions/<function-name>/index.ts` on `react-migration`. No function was invoked during deployment; no email, invitation, notification or attendance processing was triggered.
+
+### Sellers table access hardening
+
+Applied two database migrations:
+- `lock_down_public_seller_directory`: revoke all privileges from `anon` and drop `sellers_public_directory`.
+- `restrict_seller_column_reads`: revoke table-level SELECT from `authenticated`, then grant SELECT only on `id,name,email,seller_code,created_at,user_id`.
+
+Post-change verification confirmed:
+- `anon` cannot SELECT `public.sellers`.
+- `authenticated` cannot SELECT the legacy `password` column.
+- `authenticated` retains SELECT on `name` and `seller_code`, which are used by the seller UI and seller lookup flow.
+- The remaining RLS policies are `sellers_admin_manage` and `sellers_select_own_or_admin`.
+
+### Remaining work
+
+1. Confirm external callers/schedulers for legacy Edge Functions and remove unused duplicates only after dependency checks.
+2. Browser-test seller dashboard, Super Admin seller management and public quick-buy seller lookup.
+3. Add Storage bucket size/MIME restrictions after confirming intended avatar limits.
+4. Implement durable guest-endpoint rate limiting for order creation, order lookup and feedback.
+5. Prepare policy-by-policy RLS optimization and rollback SQL.
 6. Enable leaked-password protection after confirming the desired Auth policy.
 7. Resolve the `pg_net` schema warning only after mapping the legacy function and any external callers.
 
@@ -141,9 +168,10 @@ Every live change needs a reviewed migration/deployment, a rollback plan and pos
 - [x] Inspect current React/Vercel API paths for admin invitations, attendance notifications and seller directory access.
 - [x] Retrieve current Supabase security/performance/health advisor findings.
 - [ ] Confirm external callers/schedulers for deployed Edge Functions.
-- [ ] Secure or retire privileged Edge Functions.
-- [ ] Remove anonymous sellers-table SELECT and verify safe directory access.
-- [ ] Apply and verify approved Storage and rate-limit hardening.
+- [x] Add in-handler Admin/Super Admin authorization to 13 privileged Edge Functions.
+- [x] Remove stale anonymous seller policy and restrict authenticated seller column reads.
+- [ ] Browser-test seller directory and privileged function calls with ordinary-user/Admin/Super Admin accounts.
+- [ ] Apply and verify Storage and rate-limit hardening.
 - [ ] Browser/API security tests with ordinary-user, Admin and Super Admin test accounts.
 
-**No live Supabase schema, RLS policy, grant, Auth setting, Storage bucket, Edge Function or user record was changed. No function was invoked. No emails, invitations, notifications, orders or payments were sent or created.**
+**Live changes made:** 13 Edge Functions redeployed; 2 seller-access migrations applied. No user records were changed. No Edge Function was invoked, and no emails, invitations, notifications, orders or payments were sent or created.
