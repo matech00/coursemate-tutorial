@@ -36,9 +36,15 @@ export default function AdminRedirect() {
         }
 
         const { data: student, error: studentError } = await supabase
-          .from("students").select("user_id").eq("user_id",user.id).maybeSingle();
+          .from("students").select("user_id,is_tutorial_student,payment_status").eq("user_id",user.id).maybeSingle();
         if (studentError) throw studentError;
-        window.location.replace(student ? "/student/dashboard.html" : "/register.html?source=tutorial&resume=1");
+        if (!student) {
+          window.location.replace("/register.html?source=tutorial&resume=1");
+        } else if (student.is_tutorial_student !== true) {
+          window.location.replace("/student/logbook/shop.html");
+        } else {
+          window.location.replace(["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html");
+        }
       } catch (error) {
         console.error("Redirect error:",error);
         if (active) {
