@@ -851,3 +851,15 @@ The cleanup and API compatibility changes are limited to `react-migration`. No d
 - [ ] Complete a controlled dependency/traffic review and decide whether the old Edge Functions should be secured, replaced by the Vercel API, or retired. No live notification, email, or Edge Function invocation was performed during this audit.
 
 These are live-project findings only. No Edge Function, database routine, Auth setting, extension, or project configuration was changed.
+
+
+### Attendance summary SQL dependency check — 27 December 2026
+
+- [x] Read the live definition of `public.send_attendance_summary()`. It is `SECURITY DEFINER`, has an empty search path, inserts admin notifications, and calls `net.http_post` to `send-admin-summary` with only a Content-Type header and no Authorization bearer token.
+- [x] Verified function privileges: `anon` and `authenticated` cannot execute it; `service_role` and `postgres` can.
+- [x] Confirmed there are no database triggers referencing this routine and no `cron.job` table in the project. The installed `pg_net` extension is in `public`.
+- [x] Inspected `net._http_response`; it currently contains no recorded requests. This does not establish whether an external scheduler or manual caller exists.
+- [ ] Identify any external scheduler/manual caller and determine whether it invokes the routine. Until that dependency is known, do not disable the routine or either Edge Function.
+- [ ] The current routine's outbound request lacks the JWT required by the Edge Function gateway. Do not solve this by making the Edge Function public or embedding a service-role JWT in SQL. Replace the path with an authenticated server-side delivery design after dependency review.
+
+All database queries in this section were read-only. No function was invoked and no notification, email, or database record was created.
