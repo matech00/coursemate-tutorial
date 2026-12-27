@@ -987,3 +987,23 @@ Compared the React authentication implementation with the legacy production file
 - On the production domain, these resolve to the existing production callback paths; on a Preview domain, they preserve the Preview origin, subject to Supabase's configured redirect allowlist.
 - No OAuth flow, password reset email, or account operation was triggered during this source change.
 - Browser verification and Supabase redirect-allowlist confirmation remain outstanding. This is not a claim that preview OAuth/password reset is now fully operational.
+
+
+### Authentication and role-routing audit — 27 December 2026
+
+Reviewed the React auth routes and compared the login/registration/callback behavior with the legacy production implementation on `main`.
+
+**Confirmed parity and findings:**
+
+- Normal email/password registration creates the `students` row directly and its success action routes tutorial registrants to `/payment.html` and logbook-only registrants to `/student/logbook/shop.html`. It does not send a successfully registered user to Complete Profile.
+- Login checks roles in the expected order: Admin/Super Admin, Instant Seller, then student. Tutorial students are routed according to payment status; logbook-only buyers go to the logbook shop.
+- The password-login fallback for an account with no `students` row still routes to `/complete-profile.html`. The explicit `redirect=enroll-tutorial` path also routes a logbook-only account there. The legacy production login has the same behavior.
+- Google callback routes a signed-in account without a student row, or a tutorial student with missing required profile fields, to `/complete-profile.html?source=tutorial`.
+- The Complete Profile page currently validates that a Supabase user is signed in, but it does not independently prove that the current flow originated from Google OAuth. The `source=tutorial` query parameter is not an authentication/provenance check.
+- Student dashboard/profile/attendance/settings/payments/QR/ID-card components were checked for session and student eligibility checks. These checks are implemented within the respective pages; the router itself does not wrap all student routes in a shared guard. This should remain part of browser route testing.
+
+**Behavior requiring a deliberate correction before calling auth parity complete:**
+
+The requested product rule is that Complete Profile is for Google sign-up/onboarding only, while normal email/password registration should collect its profile details in the registration form and proceed to payment. The current React normal-registration success path follows that rule, but the no-student password-login fallback and the logbook-buyer `enroll-tutorial` path can still reach Complete Profile. This fallback also existed in legacy production, so changing it is a product-flow correction rather than a React-only regression. A safe correction must distinguish a verified Google callback from an ordinary signed-in session and must separately define how an existing logbook-only buyer converts to a tutorial student; do not simply block the page or redirect every such user without preserving the conversion path.
+
+**Safety:** This was a source review only. No accounts were created, no sign-in/OAuth flow was run, no database data or schema was changed, and production `main` remains untouched.
