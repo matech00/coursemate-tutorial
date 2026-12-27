@@ -113,6 +113,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 .update({ payment_reference: reference, status: 'paid_instant' })
                 .eq('order_number', instantId).eq('status', 'pending').is('payment_reference', null)
                 .select('order_number').maybeSingle();
+            if (error?.code === '23505') return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
             if (error || !updated) return res.status(409).json({ error: 'Order payment status could not be updated.' });
             const details = 'Instant ID: ' + instantId + '\nBuyer: ' + order.student_name + ' (' + order.email + ')\nLogbook: ' + order.logbook_code + ' - ' + order.logbook_name + '\nAmount: ₦' + Number(order.amount).toLocaleString('en-NG');
             await mailer.sendMail({
