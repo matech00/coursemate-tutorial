@@ -918,3 +918,16 @@ A second comparison checked the actual React render tree (not the order in which
 - Footer contact links and the major navigation anchors are present in both implementations. Social profile links are placeholders (`#`) in both and should not be replaced without confirmed official URLs.
 
 Remaining homepage verification is visual/browser-based: compare desktop and mobile screenshots, verify menu position/scroll behavior, test FAQ keyboard/accessibility behavior, submit feedback only in a safe test environment, and inspect image loading. No real feedback was submitted and no production content was changed.
+
+### Logbook payment-reference concurrency audit — 27 December 2026
+
+A read-only inspection compared the payment verification handlers with the connected Supabase index definitions:
+
+- `payments.reference` has a unique database index, which backs the tutorial-payment idempotency path.
+- `logbook_orders.payment_reference` has **no unique index**. Both `api/verify-logbook-payment.js` and the instant-sale path in `api/send-email.js` first check whether a reference is already attached to another order, then later update an order. Those steps are not atomic across different orders.
+- Under concurrent requests, the same successful Paystack reference could theoretically pass the pre-check for two different logbook orders and be attached to both. The conditional update prevents two confirmations of the same order, but it does not enforce global uniqueness across different orders.
+- The live read-only duplicate check returned zero duplicate non-null reference groups at the time of inspection. This is a snapshot, not a guarantee against future races.
+- Recommended correction: after confirming and cleaning any existing duplicate data, add a database unique constraint/index on non-null `logbook_orders.payment_reference` and handle unique-violation responses as an already-used reference. The application pre-check can remain for a friendly error, but the database constraint must be the final concurrency guard.
+- **Not applied:** no SQL, index, schema, order, or payment data was changed. This requires owner approval before applying to the connected Supabase project. A reviewed migration and rollback plan should be prepared before execution.
+
+The public feedback endpoint in `api/send-email.js` and guest logbook order creation/lookup endpoints also remain without durable rate limiting; the existing origin allowlist is not a substitute for request throttling.
