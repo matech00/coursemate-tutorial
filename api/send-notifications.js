@@ -18,6 +18,10 @@ module.exports = async function handler(req, res) {
         if (!tokenMatch) return res.status(401).json({ error: 'Authentication required' });
         const { session_date } = req.body || {};
         if (!/^\d{4}-\d{2}-\d{2}$/.test(session_date || '')) return res.status(400).json({ error: 'A valid session_date is required' });
+        const parsedSessionDate = new Date(`${session_date}T00:00:00.000Z`);
+        if (Number.isNaN(parsedSessionDate.getTime()) || parsedSessionDate.toISOString().slice(0, 10) !== session_date) {
+            return res.status(400).json({ error: 'A valid session_date is required' });
+        }
 
         const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GMAIL_APP_PASSWORD } = process.env;
         if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !GMAIL_APP_PASSWORD) return res.status(500).json({ error: 'Email service is not configured' });
