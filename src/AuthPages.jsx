@@ -93,7 +93,7 @@ function LoginPage() {
     </form>
     <div className="relative flex items-center my-6"><div className="flex-grow border-t border-gray-300" /><span className="px-4 text-sm text-gray-500 bg-white">Or continue with</span><div className="flex-grow border-t border-gray-300" /></div>
     <button onClick={googleSignIn} className="w-full py-3 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 font-medium flex items-center justify-center gap-3 transition"><i className="fab fa-google text-red-500 text-lg" />Continue with Google</button>
-    {googleFallback && <div className="mt-5 text-center"><p className="text-sm text-red-500 mb-2">Button failed. Use the direct link below:</p><a className="text-primary-500 underline text-sm" href="https://mbniynyvcxzspjmzgovp.supabase.co/auth/v1/authorize?provider=google&redirect_to=https://coursemate-tutorial.vercel.app/google-success.html">Force Google Login</a></div>}
+    {googleFallback && <div className="mt-5 text-center"><p className="text-sm text-red-500 mb-2">Button failed. Use the direct link below:</p><a className="text-primary-500 underline text-sm" href={"https://mbniynyvcxzspjmzgovp.supabase.co/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(window.location.origin + "/google-success.html")}>Force Google Login</a></div>}
     <div className="text-center mt-6 text-sm text-gray-600">Don't have an account? <a href="/register.html" className="text-primary-500 font-semibold hover:underline">Register</a></div>
   </main></PageShell>;
 }
@@ -195,7 +195,7 @@ function ForgotPasswordPage() {
   async function submit(event) {
     event.preventDefault(); setBusy(true);
     try {
-      const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:"https://coursemate-tutorial.vercel.app/reset-password.html"});
+      const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/reset-password.html"});
       if(error) throw error;
       setMessage({title:"Email Sent",text:"Password reset link sent! Check your inbox."});
       window.setTimeout(()=>{window.location.href="/login.html";},3000);
