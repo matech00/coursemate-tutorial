@@ -819,3 +819,19 @@ No backend was decommissioned, no environment file was changed, no CORS policy w
 - [ ] After the preview-origin fix, validate API contracts using non-mutating requests and synthetic accounts. Do not test paths that create orders, send email, invite users, or initiate/verify real payments without a safe mock/test harness.
 
 This was a source-only review. No Vercel environment variables, CORS rules, database records, orders, payments, user accounts, or email operations were changed.
+
+
+### API preview compatibility and repository cleanup — 27 December 2026
+
+- [x] Retired the abandoned nested Express backend on `react-migration` only. Removed `coursemate-backend/`, including its unauthenticated notification proxy, old package files, and tracked environment file. The `main` branch and production deployment were not changed.
+- [x] Removed the remaining tracked root `node_modules/` directory from `react-migration`. Dependencies must be installed from the root application manifest during CI/deployment; `.gitignore` already excludes installed dependencies.
+- [x] Added `api/_cors.js`, a shared exact-origin CORS helper. It permits the production CourseMate origin and exact HTTPS deployment origins supplied by Vercel (`VERCEL_URL`, `VERCEL_BRANCH_URL`, and `VERCEL_PROJECT_PRODUCTION_URL`). It does not permit a wildcard `*.vercel.app` origin. Local Vite origins are allowed only outside Vercel and outside production.
+- [x] Updated the profile, seller, admin-invitation, logbook order/lookup, seller-handover, announcement, email, attendance-notification, and logbook-payment API handlers to use the shared helper. Authentication and role checks remain in the handlers; CORS is not treated as authorization.
+- [x] Changed `complete-student-profile.js` to read `SUPABASE_URL` from the server environment instead of hardcoding a project URL. It still requires the public anon key for JWT validation and the service-role key for the protected write.
+- [ ] Run CI/build after this batch and inspect the result. A source commit alone is not proof of successful deployment.
+- [ ] Verify preview API behavior with non-mutating requests, then use synthetic accounts for authenticated read-only tests. Do not send emails, create orders, invite accounts, or initiate/verify real payments.
+- [ ] Durable rate limiting and monitoring remain outstanding for guest order creation, feedback email, and public order lookup. CORS does not protect endpoints from direct non-browser requests.
+- [ ] Review the Supabase Edge Functions and attendance summary delivery path; do not make the old Edge Functions public or invoke live notification routines as a test.
+- [ ] Complete a full Git history secret scan using a method that never prints credential values. The removed nested `.env` contained only the public project URL and anon key in the current tree; history review remains separate.
+
+The cleanup and API compatibility changes are limited to `react-migration`. No database schema/policy changes, Vercel environment-variable changes, real payments, emails, invitations, orders, or notification sends were performed.
