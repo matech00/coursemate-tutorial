@@ -57,6 +57,9 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             .update({ payment_reference: reference, status: 'accepted' })
             .eq('order_number', orderNumber).eq('status', 'pending').is('payment_reference', null)
             .select('order_number').maybeSingle();
+        if (updateError?.code === '23505') {
+            return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
+        }
         if (updateError || !updated) {
             const { data: existing } = await db.from('logbook_orders')
                 .select('order_number,status,payment_reference').eq('order_number', orderNumber).maybeSingle();
