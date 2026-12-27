@@ -803,3 +803,19 @@ No authentication, database, payment, order, email, or notification operations w
 - [ ] Remaining guest-facing abuse controls (especially feedback email and guest order creation/lookup) need a durable rate-limit design. A per-instance in-memory counter is not sufficient on serverless Vercel and no rate-limit store has been configured in the inspected app.
 
 No backend was decommissioned, no environment file was changed, no CORS policy was broadened, and no emails, payments, notifications, or database writes were triggered during this review.
+
+
+### API integration follow-up — preview compatibility and guest endpoint controls — 27 December 2026
+
+- [x] Re-read the current API handlers and shared Supabase configuration after the initial authorization review.
+- [x] Confirmed that the browser-facing API handlers with explicit CORS checks pin the allowed origin to the production domain. This includes profile completion, logbook order creation/lookup, seller handover, announcements, email actions, and attendance notifications. The unique Vercel Preview origin therefore receives HTTP 403 from these routes when the browser sends an Origin header. The React preview can render while these workflows remain unavailable.
+- [x] Confirmed the normal tutorial payment verification handler does not set a CORS allowlist; same-origin preview requests can use it, subject to its server environment variables and verified Supabase session.
+- [x] Identified configuration inconsistency: most server handlers read `SUPABASE_URL` from the Vercel environment, while `complete-student-profile.js` hardcodes the project URL and requires `SUPABASE_ANON_KEY` plus the service-role key. The shared browser client separately uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Consolidate these names and validate configuration at startup in a controlled change; do not print environment values.
+- [x] Confirmed guest checkout is intentionally supported by `create-logbook-order.js`, and public feedback is intentionally supported by the feedback branch of `send-email.js`. Both use server-side service credentials or email capability but currently lack durable request throttling/abuse controls. CORS does not prevent direct non-browser requests. Add a shared durable rate-limit mechanism and monitoring before public launch.
+- [x] Confirmed order lookup combines the generated high-entropy order number with buyer email and returns a limited projection; nevertheless, durable throttling remains a defence-in-depth requirement.
+- [ ] Implement a narrowly scoped preview-origin strategy. Do not allow every `*.vercel.app` origin. Prefer a project-specific trusted-preview rule or an environment-configured exact preview origin, and keep production origin behavior unchanged.
+- [ ] Normalize Supabase environment variable names across server handlers and Vite configuration without changing the live project or exposing keys.
+- [ ] Add durable rate limiting/monitoring for guest order creation, feedback email, and order lookup. Select a persistent store compatible with Vercel serverless execution; do not rely on process memory.
+- [ ] After the preview-origin fix, validate API contracts using non-mutating requests and synthetic accounts. Do not test paths that create orders, send email, invite users, or initiate/verify real payments without a safe mock/test harness.
+
+This was a source-only review. No Vercel environment variables, CORS rules, database records, orders, payments, user accounts, or email operations were changed.
