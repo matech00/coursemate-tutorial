@@ -737,3 +737,12 @@ No tracked files were deleted, no backend was deployed, no credentials were prin
 - [ ] The latest favicon-fix commit's GitHub Actions build and Vercel preview were queued at the time of this note; verify both before considering the shell fix complete.
 
 No form was submitted, no authentication attempted, no customer data fetched, and no payment/order/email/notification action was triggered.
+
+
+### Strict attendance-notification date validation — 27 December 2026
+
+- [x] Hardened `api/send-notifications.js` so the `session_date` input must be both ISO `YYYY-MM-DD` shaped and a real calendar date. Values such as `2026-02-30` and `2026-13-01` are rejected with HTTP 400 before any student or attendance query and before email setup/sending.
+- [ ] Verify the validation with non-mutating endpoint tests after deployment. Do not invoke the successful email-send path during testing; any valid-date request can send real attendance emails.
+- [ ] Continue role-based API tests with synthetic/test accounts and controlled non-mutating requests only.
+
+No valid attendance-notification request was sent and no email, database query, or user data mutation was triggered by this source change.
