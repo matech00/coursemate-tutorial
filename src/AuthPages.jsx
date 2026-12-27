@@ -115,11 +115,14 @@ function RegisterPage() {
     } catch(err){ if(active) setError("Could not load departments. Please refresh. "+err.message); }
     const {data:{user}}=await supabase.auth.getUser();
     if(!active||!user) return;
-    const {data:admin}=await supabase.from("admins").select("role").eq("user_id",user.id).maybeSingle();
+    const {data:admin,error:adminError}=await supabase.from("admins").select("role").eq("user_id",user.id).maybeSingle();
+    if(adminError){setError("Could not verify your account role. Please refresh.");return;}
     if(admin){window.location.href=admin.role==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html";return;}
-    const {data:seller}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
+    const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
+    if(sellerError){setError("Could not verify your account role. Please refresh.");return;}
     if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
-    const {data:student}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
+    const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
+    if(studentError){setError("Could not verify your student account. Please refresh.");return;}
     if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
     else if(student?.is_tutorial_student===false){ localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
     else if(user.app_metadata?.provider==="google") window.location.href="/complete-profile.html?source=tutorial";
