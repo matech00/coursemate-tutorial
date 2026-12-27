@@ -863,3 +863,17 @@ These are live-project findings only. No Edge Function, database routine, Auth s
 - [ ] The current routine's outbound request lacks the JWT required by the Edge Function gateway. Do not solve this by making the Edge Function public or embedding a service-role JWT in SQL. Replace the path with an authenticated server-side delivery design after dependency review.
 
 All database queries in this section were read-only. No function was invoked and no notification, email, or database record was created.
+
+
+### Follow-up checks — Edge Function traffic and Auth/RLS advisories
+
+- [x] Reviewed the Supabase unified logs for the most recent 24-hour window. The available logs contained no requests to either `send-admin-summary` or `send-attendance-notification`. This is evidence of no observed calls in that window only; it does not rule out a scheduled or infrequent external caller.
+- [x] Confirmed the React preview made successful read-only requests to Supabase for public logbook data, and Vercel server-side code made successful read-only seller-directory requests. No privileged Edge Function was called.
+- [x] Confirmed `api/verify-payment.js` uses same-origin Vercel API requests and has no CORS-origin allowlist to update. It retains bearer-token verification, server-side Paystack verification, NGN/amount/email matching, and atomic activation through the database RPC. No payment was initiated.
+- [x] Expanded Supabase advisor review. Current warnings include leaked-password protection disabled; 10 RLS policies with per-row auth-function evaluation; 8 tables with multiple permissive SELECT policies; and `pg_net` installed in `public`.
+- [ ] Review and enable leaked-password protection in Supabase Auth after checking compatibility and communicating any password-setting impact. No Auth settings were changed.
+- [ ] Optimize the identified RLS policies using scalar subqueries around stable auth expressions, but only after policy-by-policy equivalence review and a migration with rollback plan. No RLS policies were changed.
+- [ ] Review overlapping permissive SELECT policies for intended access semantics before consolidation. No policy was removed or altered.
+- [ ] Continue searching for external scheduled callers beyond the currently available log window. Do not disable legacy Edge Functions based only on the absence of calls in the last 24 hours.
+
+The latest successful GitHub Actions build corresponds to the API cleanup/CORS code batch. Subsequent commits in this audit section are documentation-only. The live production branch was not modified.
