@@ -63,8 +63,10 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         // Only Google OAuth onboarding or an authenticated logbook buyer
         // explicitly converting to tutorial enrollment may use this endpoint.
         const isGoogleUser = user.app_metadata?.provider === 'google';
+        const isNewGoogleOnboarding = isGoogleUser && !existing;
+        const isGoogleTutorialProfileCompletion = isGoogleUser && existing?.is_tutorial_student === true;
         const isLogbookBuyerEnrollment = existing?.is_tutorial_student === false && enrollment_source === 'tutorial';
-        if (!isGoogleUser && !isLogbookBuyerEnrollment) {
+        if (!isNewGoogleOnboarding && !isGoogleTutorialProfileCompletion && !isLogbookBuyerEnrollment) {
             return send(res, 403, { error: 'Complete Profile is available for Google sign-up or existing logbook buyers enrolling in the tutorial.' });
         }
 
