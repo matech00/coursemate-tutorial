@@ -1,4 +1,4 @@
-const applyCors = require('./_cors');
+const applyCors = require('../lib/api-cors');
 const nodemailer = require('nodemailer');
 const { createClient } = require('@supabase/supabase-js');
 
