@@ -17,7 +17,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
     const tokenMatch = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) return send(res, 401, { error: 'Authentication required' });
 
-    const { phone, department, program, level } = req.body || {};
+    const { phone, department, program, level, enrollment_source } = req.body || {};
     const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
     const cleanDepartment = typeof department === 'string' ? department.trim() : '';
     const cleanProgram = typeof program === 'string' ? program.trim() : '';
@@ -59,6 +59,14 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             .eq('user_id', user.id)
             .maybeSingle();
         if (lookupError) throw lookupError;
+
+        // Only Google OAuth onboarding or an authenticated logbook buyer
+        // explicitly converting to tutorial enrollment may use this endpoint.
+        const isGoogleUser = user.app_metadata?.providers?.includes('google') === true;
+        const isLogbookBuyerEnrollment = existing?.is_tutorial_student === false && enrollment_source === 'tutorial';
+        if (!isGoogleUser && !isLogbookBuyerEnrollment) {
+            return send(res, 403, { error: 'Complete Profile is available for Google sign-up or existing logbook buyers enrolling in the tutorial.' });
+        }
 
         if (existing) {
             const update = {
