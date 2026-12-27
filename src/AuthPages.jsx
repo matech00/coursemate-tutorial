@@ -62,13 +62,14 @@ function LoginPage() {
       if (redirect === "enroll-tutorial") {
         if (student?.is_tutorial_student === true) {
           window.location.href = ["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html";
-        } else window.location.href = "/complete-profile.html?source=tutorial";
+        } else if (student) window.location.href = "/complete-profile.html?source=tutorial";
+        else window.location.href = "/register.html?source=tutorial&resume=1";
         return;
       }
       if (student?.is_tutorial_student === true) {
         window.location.href = ["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html";
       } else if (student) window.location.href = "/student/logbook/shop.html";
-      else window.location.href = "/complete-profile.html";
+      else window.location.href = "/register.html?source=tutorial&resume=1";
     } catch (err) {
       setError("Login failed: " + (err.message || "Please try again."));
     } finally { setBusy(false); }
@@ -116,8 +117,14 @@ function RegisterPage() {
     if(!active||!user) return;
     const {data:student}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
     if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
-    else if(isTutorial) window.location.href="/complete-profile.html?source=tutorial";
-    else { localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
+    else if(student?.is_tutorial_student===false){ localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
+    else if(user.app_metadata?.providers?.includes("google")) window.location.href="/complete-profile.html?source=tutorial";
+    else {
+      setEmail(user.email||"");
+      setFullName(user.user_metadata?.full_name||"");
+      setPhone(user.user_metadata?.phone||"");
+      setError("Your account is signed in but its student registration is incomplete. Complete the registration form below to continue.");
+    }
   } return ()=>{active=false;}; },[isTutorial]);
 
   useEffect(()=>{ let active=true; setPrograms([]); setProgram(""); if(!department)return;
@@ -131,6 +138,15 @@ function RegisterPage() {
     setBusy(true);
     try{
       let user;
+      const {data:{user:currentUser},error:currentUserError}=await supabase.auth.getUser();
+      if(currentUserError)throw currentUserError;
+      if(currentUser){
+        if((currentUser.email||"").toLowerCase()!==email.trim().toLowerCase())throw new Error("Please use the email address of the signed-in account.");
+        const {data:existingStudent,error:lookupError}=await supabase.from("students").select("user_id").eq("user_id",currentUser.id).maybeSingle();
+        if(lookupError)throw lookupError;
+        if(existingStudent)throw new Error("This account is already registered. Please login.");
+        user=currentUser;
+      } else {
       const {data,error:authError}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),phone:phone.trim(),role:"student"}}});
       if(authError){
         const message=(authError.message||"").toLowerCase();
@@ -141,9 +157,11 @@ function RegisterPage() {
         const {data:existingStudent,error:lookupError}=await supabase.from("students").select("user_id").eq("user_id",user.id).maybeSingle();
         if(lookupError)throw lookupError;
         if(existingStudent)throw new Error("Account exists. Please login.");
+        user=signInData.user;
       }else{
         user=data.user;
         if(!user)throw new Error("User creation failed.");
+      }
       }
       const {error:insertError}=await supabase.from("students").insert({user_id:user.id,full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),is_tutorial_student:isTutorial,department:isTutorial?(departments.find(x=>x.id===department)?.name||""):"",program:isTutorial?(programs.find(x=>x.id===program)?.name||""):"",level:isTutorial?level:""});
       if(insertError)throw new Error("Account created but profile could not be saved: "+insertError.message);
@@ -281,6 +299,13 @@ function CompleteProfilePage() {
         if(!user){window.location.href="/login.html";return;}
         const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
         if(studentError) throw studentError;
+        const isGoogleUser=user.app_metadata?.providers?.includes("google")===true;
+        const isLogbookEnrollment=student?.is_tutorial_student===false&&source==="tutorial";
+        if(!isGoogleUser&&!isLogbookEnrollment){
+          if(!student)window.location.replace("/register.html?source=tutorial&resume=1");
+          else window.location.replace("/student/logbook/shop.html");
+          return;
+        }
         if(student&&student.is_tutorial_student===false&&source!=="tutorial"){window.location.href="/student/logbook/shop.html";return;}
         if(student?.is_tutorial_student===true){
           if(student.phone&&student.department&&student.program&&student.level){
@@ -318,7 +343,7 @@ function CompleteProfilePage() {
       if(refreshError)throw new Error("Your sign-in session has expired. Please sign in again.");
       const accessToken=refreshedData?.session?.access_token;
       if(!accessToken)throw new Error("Your sign-in session has expired. Please sign in again.");
-      const response=await fetch("/api/complete-student-profile",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},body:JSON.stringify({phone:phone.trim(),department:departments.find(x=>x.id===department)?.name||"",program:programs.find(x=>x.id===program)?.name||"",level})});
+      const response=await fetch("/api/complete-student-profile",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},body:JSON.stringify({phone:phone.trim(),department:departments.find(x=>x.id===department)?.name||"",program:programs.find(x=>x.id===program)?.name||"",level,enrollment_source:source==="tutorial"?"tutorial":"google"})});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||"Profile could not be saved.");
       const {data:{user}}=await supabase.auth.getUser();
