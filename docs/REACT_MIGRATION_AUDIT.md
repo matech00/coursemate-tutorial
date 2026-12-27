@@ -905,3 +905,16 @@ The latest successful GitHub Actions build corresponds to the API cleanup/CORS c
 - The homepage is therefore **not yet certified as a faithful reproduction**. Next verification must compare section order, copy, image assets, responsive mobile menu behavior, FAQ interaction, feedback success/error modal, and footer links side-by-side. Do not replace the homepage with a newly designed version.
 
 **Safety boundary:** This review was read-only. No order, feedback, email, payment, notification, account, database schema, RLS policy, Auth setting, or Edge Function was modified or triggered. Production `main` and the production URL remain untouched.
+
+
+### Homepage parity deep check — 27 December 2026
+
+A second comparison checked the actual React render tree (not the order in which helper components are declared) against the legacy homepage:
+
+- **Rendered section order matches** the original: hero, stats, services, about, how-it-works, logbook promotion, benefits, testimonials, programs, FAQ, feedback, footer. The earlier source scan listed component declarations and should not be mistaken for render order.
+- **Primary image assets match** the original homepage: `hero.jpg`, `about.jpg`, and `tutorial.jpg`; the React components use the same three files for the corresponding sections.
+- **Core FAQ copy matches** the original, including the published ₦20,000 full-program and ₦5,000 monthly prices. One behavioral mismatch was found: React opened the first FAQ item on initial load, while the original starts with all answers collapsed. Corrected `LandingFaq` initial state from index 0 to -1 in commit `d0d3216`.
+- **Homepage route mapping** remains the root fallback to `LandingPage`; the app continues to map legacy .html paths to their React screens.
+- Footer contact links and the major navigation anchors are present in both implementations. Social profile links are placeholders (`#`) in both and should not be replaced without confirmed official URLs.
+
+Remaining homepage verification is visual/browser-based: compare desktop and mobile screenshots, verify menu position/scroll behavior, test FAQ keyboard/accessibility behavior, submit feedback only in a safe test environment, and inspect image loading. No real feedback was submitted and no production content was changed.
