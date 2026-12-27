@@ -1,6 +1,7 @@
 const applyCors = require('../lib/api-cors');
 const { createClient } = require('@supabase/supabase-js');
 const { randomUUID } = require('crypto');
+const enforceRateLimit = require('../lib/api-rate-limit');
 
 const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const clean = (value, max) => String(value == null ? '' : value).trim().slice(0, max);
@@ -31,6 +32,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         const studentName = clean(body.student_name, 120);
         const email = clean(body.email, 254).toLowerCase();
         if (!studentName || !validEmail(email)) return res.status(400).json({ error: 'Enter a valid name and email address.' });
+        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-ip', limit: 5, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, limit: 3, windowSeconds: 600 })) return;
 
         const codes = type === 'instant'
             ? [clean(body.logbook_code, 40)]
