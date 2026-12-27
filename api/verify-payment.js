@@ -54,11 +54,14 @@ module.exports = async function handler(req, res) {
     // Confirm that the authenticated account has a student record.
     const { data: student, error: studentError } = await supabase
       .from('students')
-      .select('id, student_id')
+      .select('id, student_id, is_tutorial_student')
       .eq('user_id', user.id)
       .maybeSingle();
     if (studentError) throw studentError;
     if (!student) return send(res, 404, { error: 'Student profile not found.' });
+    if (student.is_tutorial_student !== true) {
+      return send(res, 403, { error: 'Tutorial enrollment is required before course payment.' });
+    }
 
     // Idempotent retry: a completed reference for this same user/plan is already done.
     const { data: priorPayment, error: priorError } = await supabase
