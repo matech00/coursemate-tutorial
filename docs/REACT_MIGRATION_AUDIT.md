@@ -769,3 +769,13 @@ The smoke check used GET requests only. No sign-in, forms, payments, orders, ema
 - [ ] Do not merge into `main` or deploy React to the production URL until the migration is complete, the post-migration review has been performed, and the user explicitly approves release.
 
 No production files, database records, payment flows, user accounts, email, or notification operations were changed during this inventory.
+
+
+### Migration entry-point and CI follow-up — 27 December 2026
+
+- [x] GitHub Actions React migration build workflow completed successfully for the preceding audit-document commit (`acb46a7`). The workflow installs dependencies and runs `npm run build`.
+- [x] Fixed the standalone `react.html` migration entry's stale `/favicon.png` reference to use the favicon asset emitted by the current Vite build. The primary production-style homepage and authentication shells already used the emitted asset path.
+- [ ] Root `package-lock.json` is still absent; only the nested legacy backend has a lockfile. CI currently uses `npm install`, which is less reproducible than `npm ci`. Generate and commit the root lockfile in a controlled npm environment, then switch CI to `npm ci` after confirming the lockfile matches `package.json`.
+- [ ] Re-run the build workflow after the favicon change and keep the next browser review focused on actual UI rendering and interaction, not only successful compilation.
+
+No production branch, live Supabase data, payment configuration, user account, or external email/notification operation was changed.
