@@ -1026,3 +1026,8 @@ Implemented on `react-migration`:
 ### Google OAuth Instant Seller routing — 27 December 2026
 
 The React Google callback now checks the `sellers` table after Admin/Super Admin and before the student lookup. A Google-authenticated Instant Seller is sent to the existing seller dashboard instead of being treated as a new tutorial student. Seller code/name/email session labels are populated for compatibility with existing UI. This corrects a role-routing gap in the React callback; the legacy callback did not perform this seller lookup. No seller account was modified or created.
+
+
+### Generic account redirect role parity — 27 December 2026
+
+Updated `AdminRedirect` to check roles in the same order as login: Admin/Super Admin, Instant Seller, then student. Instant Sellers now reach their seller dashboard. An authenticated account without a student row is sent to the normal registration recovery form rather than the Google-only Complete Profile page. Existing student routing is retained. This is a source-level change; no live account was used to test it.
