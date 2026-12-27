@@ -791,3 +791,15 @@ No production branch, live Supabase data, payment configuration, user account, o
 - [ ] A browser-driven acceptance pass remains required after migration completion. Preserve this distinction in release notes; successful CI and HTTP 200 responses are not end-to-end acceptance.
 
 No authentication, database, payment, order, email, or notification operations were performed.
+
+
+### Legacy attendance proxy and preview API boundary review — 27 December 2026
+
+- [x] Inspected the nested `coursemate-backend/server.js`. Its `POST /api/send-notifications` route has unrestricted CORS, no user-token validation, and forwards the Supabase anon key as a bearer token to the JWT-protected `send-attendance-notification` Edge Function. This is not a safe authorization design and is likely incompatible with the Edge Function's JWT verification.
+- [x] Inspected the current React attendance flow. `src/AdminAttendance.jsx` calls the Vercel `/api/send-notifications` route and supplies the signed-in user's access token. The Vercel handler validates that token and restricts the caller to Admin/Super Admin before reading attendance data and sending messages.
+- [x] Searched the current React attendance and shared app scripts for references to the nested Express proxy. No reference to `localhost:5000` or the nested proxy endpoint was found in the inspected current frontend paths. The React flow uses the Vercel API route instead.
+- [ ] The repository inspection cannot establish whether the nested Express service is still deployed or used by an external integration. Do not delete its source, tracked `.env`, or tracked dependencies until the owner confirms it is retired or its deployment is identified.
+- [ ] The current Vercel API handlers use the production origin `https://coursemate-tutorial.vercel.app` as their CORS allowlist. Requests initiated directly from a unique Vercel Preview origin will be rejected by these handlers unless an explicit preview-safe test configuration is introduced. Do not broaden CORS to all Vercel domains; decide on a controlled preview-origin allowlist before authenticated API acceptance tests.
+- [ ] Remaining guest-facing abuse controls (especially feedback email and guest order creation/lookup) need a durable rate-limit design. A per-instance in-memory counter is not sufficient on serverless Vercel and no rate-limit store has been configured in the inspected app.
+
+No backend was decommissioned, no environment file was changed, no CORS policy was broadened, and no emails, payments, notifications, or database writes were triggered during this review.
