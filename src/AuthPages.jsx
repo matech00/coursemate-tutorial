@@ -384,6 +384,9 @@ function GoogleSuccessPage() {
         const {data:admin,error:adminError}=await supabase.from("admins").select("user_id").eq("user_id",user.id).maybeSingle();
         if(adminError)throw adminError;
         if(admin){window.location.href="/admin/dashboard.html";return;}
+        const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
+        if(sellerError)throw sellerError;
+        if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
         const {data:student,error:studentError}=await supabase.from("students").select("user_id,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
         if(studentError)throw studentError;
         if(!student){window.location.href="/complete-profile.html?source=tutorial";return;}
