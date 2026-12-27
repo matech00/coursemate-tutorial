@@ -1,6 +1,7 @@
 const applyCors = require('../lib/api-cors');
 const nodemailer = require('nodemailer');
 const { createClient } = require('@supabase/supabase-js');
+const enforceRateLimit = require('../lib/api-rate-limit');
 
 const ADMIN_EMAIL = 'coursematetutorial@gmail.com';
 
@@ -51,6 +52,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             const subject = String(body.subject || '').trim().slice(0, 160);
             const message = String(body.message || '').trim().slice(0, 10000);
             if (!name || !validEmail(email) || !subject || !message) return res.status(400).json({ error: 'Please provide valid feedback details.' });
+            if (!await enforceRateLimit(req, res, { route: 'feedback-ip', limit: 3, windowSeconds: 3600 })) return;
+            if (!await enforceRateLimit(req, res, { route: 'feedback-email', identity: email.toLowerCase(), limit: 3, windowSeconds: 3600 })) return;
             const safe = [name, email, subject, message].map(escapeHtml);
             await mailer.sendMail({
                 from: '"CourseMate Tutorial" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL, replyTo: email,
