@@ -23,10 +23,22 @@ export default function AdminRedirect() {
           return;
         }
 
+        const { data: seller, error: sellerError } = await supabase
+          .from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
+        if (sellerError) throw sellerError;
+        if (seller) {
+          localStorage.setItem("isSeller", "true");
+          localStorage.setItem("sellerCode", seller.seller_code);
+          localStorage.setItem("sellerName", seller.name);
+          localStorage.setItem("sellerEmail", user.email || "");
+          window.location.replace("/admin/seller-dashboard.html");
+          return;
+        }
+
         const { data: student, error: studentError } = await supabase
           .from("students").select("user_id").eq("user_id",user.id).maybeSingle();
         if (studentError) throw studentError;
-        window.location.replace(student ? "/student/dashboard.html" : "/complete-profile.html");
+        window.location.replace(student ? "/student/dashboard.html" : "/register.html?source=tutorial&resume=1");
       } catch (error) {
         console.error("Redirect error:",error);
         if (active) {
