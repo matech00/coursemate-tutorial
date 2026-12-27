@@ -106,7 +106,7 @@ function RegisterPage() {
   const [fullName,setFullName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [phone,setPhone]=useState("");
   const [department,setDepartment]=useState(""); const [program,setProgram]=useState(""); const [level,setLevel]=useState("");
   const [departments,setDepartments]=useState([]); const [programs,setPrograms]=useState([]);
-  const [showPassword,setShowPassword]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [success,setSuccess]=useState(false);
+  const [showPassword,setShowPassword]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [success,setSuccess]=useState(false); const [resumeSession,setResumeSession]=useState(false);
 
   useEffect(()=>{ let active=true; async function load(){
     try {
@@ -118,8 +118,9 @@ function RegisterPage() {
     const {data:student}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
     if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
     else if(student?.is_tutorial_student===false){ localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
-    else if(user.app_metadata?.providers?.includes("google")) window.location.href="/complete-profile.html?source=tutorial";
+    else if(user.app_metadata?.provider==="google") window.location.href="/complete-profile.html?source=tutorial";
     else {
+      setResumeSession(true);
       setEmail(user.email||"");
       setFullName(user.user_metadata?.full_name||"");
       setPhone(user.user_metadata?.phone||"");
@@ -181,7 +182,7 @@ function RegisterPage() {
       <form onSubmit={submit}>
         <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label><input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="John Doe" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
         <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
-        <div className="mb-4 password-wrapper"><label className="block text-sm font-medium text-gray-700 mb-1">Password</label><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500 pr-12" required /><button type="button" onClick={()=>setShowPassword(v=>!v)} className={"password-toggle "+(showPassword?"active":"")} aria-label="Toggle password"><i className={"fas "+(showPassword?"fa-eye-slash":"fa-eye")} /></button></div>
+        <div className="mb-4 password-wrapper"><label className="block text-sm font-medium text-gray-700 mb-1">Password</label><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500 pr-12" required={!resumeSession} disabled={resumeSession} /><button type="button" onClick={()=>setShowPassword(v=>!v)} className={"password-toggle "+(showPassword?"active":"")} aria-label="Toggle password"><i className={"fas "+(showPassword?"fa-eye-slash":"fa-eye")} /></button></div>
         <div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="080 123 4567" className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary-500" required /></div>
         {isTutorial&&<><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Department</label><select value={department} onChange={e=>setDepartment(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Program</label><select value={program} onChange={e=>setProgram(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Program</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div><div className="mb-4"><label className="block text-sm font-medium text-gray-700 mb-1">Level</label><select value={level} onChange={e=>setLevel(e.target.value)} className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white" required><option value="">Select Level</option>{["100L","200L","300L","400L","500L"].map(x=><option key={x} value={x}>{x.replace("L"," Level")}</option>)}</select></div></>}
         {error&&<p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
