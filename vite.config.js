@@ -22,6 +22,11 @@ const htmlInputs = Object.fromEntries(collectHtml());
 
 export default defineConfig({
   appType: "mpa",
+  // React components use the modern automatic JSX runtime; without this,
+  // Vite emits classic JSX calls that require a React global in every file.
+  esbuild: {
+    jsx: "automatic"
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,
