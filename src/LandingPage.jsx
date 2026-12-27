@@ -331,7 +331,7 @@ function LandingPrograms() {
 
 
 function LandingFaq() {
-  const [openIndex, setOpenIndex] = useState(0);
+  const [openIndex, setOpenIndex] = useState(-1);
   const questions = [
     { question: "How much does the program cost?", answer: <>We offer flexible payment options: <strong>₦20,000</strong> for the full program or <strong>₦5,000/month</strong> for monthly instalments.</> },
     { question: "When are classes held?", answer: <>Classes are held <strong>Monday, Wednesday, and Friday</strong> — consistent, focused sessions every week.</> },
