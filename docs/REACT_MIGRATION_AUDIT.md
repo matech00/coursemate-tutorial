@@ -779,3 +779,15 @@ No production files, database records, payment flows, user accounts, email, or n
 - [ ] Re-run the build workflow after the favicon change and keep the next browser review focused on actual UI rendering and interaction, not only successful compilation.
 
 No production branch, live Supabase data, payment configuration, user account, or external email/notification operation was changed.
+
+
+### Latest migration build and preview shell check — 27 December 2026
+
+- [x] GitHub Actions run 282 completed successfully for the standalone React entry favicon fix. Dependency installation and `vite build` both passed.
+- [x] Latest Vercel Preview deployment is READY on `react-migration`, commit `c1b948f`. Production remains on its existing deployment.
+- [x] Fetched the preview homepage and login HTML shells: both returned HTTP 200 and reference the current emitted JavaScript/CSS bundles and favicon.
+- [x] Fetched the emitted JavaScript bundle, both CSS bundles, and favicon: all returned HTTP 200 with expected content types.
+- [ ] These requests validate deployment assets and static HTML only. They do not execute the browser application, inspect the React DOM, or validate sign-in, navigation, responsive behavior, role routing, or data-backed actions.
+- [ ] A browser-driven acceptance pass remains required after migration completion. Preserve this distinction in release notes; successful CI and HTTP 200 responses are not end-to-end acceptance.
+
+No authentication, database, payment, order, email, or notification operations were performed.
