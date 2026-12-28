@@ -21,6 +21,11 @@ Production branch `main` and the production URL were not changed.
    - Limits are 10 verification attempts per trusted IP per 10 minutes and 5 attempts per order/reference pair per 10 minutes.
    - The limiter fails closed if trusted IP or rate-limit configuration is unavailable.
 
+4. **Email-confirmation registration handling**
+   - `src/AuthPages.jsx` now checks whether Supabase returned an active session after password sign-up.
+   - If email confirmation is required and no session exists yet, the app asks the user to confirm their email and sign in before writing the student row.
+   - This avoids attempting an authenticated-only student insert with no access token. The existing login flow routes a signed-in account without a student row back to the registration-resume form.
+
 ## Live database check
 
 - 37 logbook orders currently have a non-null `payment_reference`.
