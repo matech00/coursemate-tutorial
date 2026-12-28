@@ -31,7 +31,7 @@ function LoginPage() {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError) throw authError;
       const user = data.user;
-      const { data: admin, error: adminError }      const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+      const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
       if (adminError) throw adminError;
       if (admin) {
         ["studentEmail","studentName","isTutorialStudent","isSeller","sellerCode","sellerName","sellerEmail"].forEach(key => localStorage.removeItem(key));
