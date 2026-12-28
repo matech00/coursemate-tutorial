@@ -35,18 +35,26 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-ip', limit: 5, windowSeconds: 600 })) return;
         if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, includeIp: false, limit: 3, windowSeconds: 600 })) return;
 
-        const codes = type === 'instant'
-            ? [clean(body.logbook_code, 40)]
-            : Array.isArray(body.logbook_codes) ? body.logbook_codes.map(code => clean(code, 40)) : [];
-        if (!codes.length || codes.length > 20 || codes.some(code => !code) || new Set(codes).size !== codes.length) {
-            return res.status(400).json({ error: 'Select between 1 and 20 valid logbooks.' });
+        let requestedItems;
+        if (type === 'instant') requestedItems = [{ code: clean(body.logbook_code, 40), quantity: 1 }];
+        else if (Array.isArray(body.logbook_items)) requestedItems = body.logbook_items.map(item => ({ code: clean(item?.code, 40), quantity: Number(item?.quantity) }));
+        else if (Array.isArray(body.logbook_codes)) requestedItems = body.logbook_codes.map(code => ({ code: clean(code, 40), quantity: 1 }));
+        else requestedItems = [];
+        const distinctCodes = requestedItems.map(item => item.code);
+        const totalQuantity = requestedItems.reduce((sum, item) => sum + item.quantity, 0);
+        if (!requestedItems.length || requestedItems.length > 20 || distinctCodes.some(code => !code) ||
+            new Set(distinctCodes).size !== distinctCodes.length ||
+            requestedItems.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) ||
+            !Number.isInteger(totalQuantity) || totalQuantity > 20) {
+            return res.status(400).json({ error: 'Select logbooks with quantities totalling between 1 and 20 copies.' });
         }
-
         const { data: books, error: booksError } = await db.from('logbooks')
-            .select('code,name,price').in('code', codes);
-        if (booksError || !books || books.length !== codes.length) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
-        const orderedBooks = codes.map(code => books.find(book => book.code === code));
-        const amount = orderedBooks.reduce((sum, book) => sum + Number(book.price), 0);
+            .select('code,name,price').in('code', distinctCodes);
+        if (booksError || !books || books.length !== distinctCodes.length) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
+        const orderedItems = requestedItems.map(item => ({ book: books.find(book => book.code === item.code), quantity: item.quantity }));
+        if (orderedItems.some(item => !item.book || !Number.isFinite(Number(item.book.price)))) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
+        const expandedBooks = orderedItems.flatMap(item => Array(item.quantity).fill(item.book));
+        const amount = orderedItems.reduce((sum, item) => sum + Number(item.book.price) * item.quantity, 0);
         if (!Number.isSafeInteger(amount) || amount <= 0) return res.status(400).json({ error: 'Invalid order amount.' });
 
         const matricNumber = type === 'normal' ? clean(body.matric_number, 30).toUpperCase() : '';
@@ -80,8 +88,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             level,
             student_group: type === 'normal' ? clean(body.student_group, 80) : '',
             study_centre: type === 'normal' ? clean(body.study_centre, 120) : '',
-            logbook_code: orderedBooks.map(book => book.code).join(', '),
-            logbook_name: type === 'instant' ? orderedBooks[0].name : orderedBooks.map(book => book.code + ' - ' + book.name).join(' | '),
+            logbook_code: expandedBooks.map(book => book.code).join(', '),
+            logbook_name: type === 'instant' ? expandedBooks[0].name : expandedBooks.map(book => book.code + ' - ' + book.name).join(' | '),
             amount,
             order_date: now.toISOString(),
             delivery_date: type === 'normal' ? new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString() : null,
