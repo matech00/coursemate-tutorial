@@ -4,6 +4,10 @@ function send(res, status, body) {
   return res.status(status).json(body);
 }
 
+const customField = (metadata, name) => Array.isArray(metadata?.custom_fields)
+  ? metadata.custom_fields.find(field => field?.variable_name === name)?.value
+  : undefined;
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -95,6 +99,12 @@ module.exports = async function handler(req, res) {
         transaction.currency !== 'NGN' ||
         Number(transaction.amount) !== expectedNaira * 100) {
       return send(res, 400, { error: 'The transaction does not match the selected course fee.' });
+    }
+
+    const transactionUserId = String(customField(transaction.metadata, 'user_id') || '');
+    const transactionPlan = String(customField(transaction.metadata, 'plan') || '');
+    if (transactionUserId !== user.id || transactionPlan !== plan) {
+      return send(res, 403, { error: 'The Paystack transaction metadata does not match this account and payment plan.' });
     }
 
     const paidEmail = String(transaction.customer?.email || '').trim().toLowerCase();
