@@ -6,6 +6,11 @@ const styles = "\n        :root { --bg: #f9fafb; --card: #fff; --text: #111827; 
 const fmtDate = value => value ? new Date(value).toLocaleDateString("en-NG",{day:"2-digit",month:"short",year:"numeric"}) : "—";
 const money = value => "₦" + (Number(value)||0).toLocaleString("en-NG");
 const codesOf = order => (order.logbook_code || "").split(",").map(x=>x.trim()).filter(Boolean);
+const groupedCodesOf = order => {
+ const counts = new Map();
+ codesOf(order).forEach(code => counts.set(code, (counts.get(code) || 0) + 1));
+ return Array.from(counts, ([code, quantity]) => ({ code, quantity }));
+};
 
 export default function AdminPrintOrders() {
  const [orders,setOrders]=useState({new:[],processing:[],instant:[],completed:[]});
@@ -99,7 +104,7 @@ export default function AdminPrintOrders() {
  const renderRows=()=>visible.length===0?<div className="empty-state">No orders found.</div>:<div className="table-wrap"><table><thead><tr>{(tab==="instant"?["Instant ID","Buyer","Logbook","Seller","Amount","Status","Action"]:tab==="completed"?["Order","Student","Logbook","Printed by","Status","Action"]:["Order","Student","Logbook","Level / Group","Date","Action"]).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(o=><tr key={o.order_number}>
   <td data-label="Order"><strong>{o.order_number}</strong></td>
   <td data-label="Student"><strong>{o.student_name||"—"}</strong><small>{tab==="instant"?(o.email||""):(o.matric_number||"")}</small></td>
-  <td data-label="Logbook"><div className="logbook-cell">{codesOf(o).map(c=><span className="logbook-code" key={c}>{c}</span>)}</div></td>
+  <td data-label="Logbook"><div className="logbook-cell">{groupedCodesOf(o).map(item=><span className="logbook-code" key={item.code}>{item.code}{item.quantity>1?` × ${item.quantity}`:""}</span>)}</div></td>
   {tab==="instant"?<><td data-label="Seller">{o.referrer_code||"—"}</td><td data-label="Amount">{money(o.amount)}</td><td data-label="Status">{o.status==="collected"?"Collected":"Paid"}</td><td><div className="actions">{o.status==="paid_instant"&&<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,instantCollect:true,title:"Mark as collected",message:"Confirm the buyer has received the logbook?"})}>Mark Collected</button>}{deleteButton(o)}</div></td></>:
   tab==="completed"?<><td data-label="Printed by">{o.printed_by||"—"}</td><td data-label="Status">{o.status==="ready"?"Awaiting pickup":"Picked up"}</td><td><div className="actions">{o.status==="ready"&&<button className="btn btn-success btn-sm" onClick={()=>{setPickup(o);setMatric("");}}>Confirm Pickup</button>}{o.status==="picked_up"&&<button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>doPrint(o,false)}>Re-print</button>}{deleteButton(o)}</div></td></>:
   <><td data-label="Level / Group">{o.level||"—"} / {o.student_group||"—"}</td><td data-label="Date">{fmtDate(o.order_date)}</td><td><div className="actions">{tab==="new"&&<button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,start:true,title:"Start processing",message:"Move this order to Ready to Print?"})}>Start</button>}{tab==="processing"&&<button className="btn btn-warning btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,print:true,title:"Print and notify",message:"Generate the course PDF(s), mark the order ready, and send the pickup email?"})}>Print & Notify</button>}{deleteButton(o)}</div></td></>}
