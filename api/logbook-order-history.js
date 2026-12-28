@@ -5,7 +5,7 @@ const { createHmac, randomInt, randomBytes, timingSafeEqual } = require('crypto'
 const enforceRateLimit = require('../lib/api-rate-limit');
 
 const FROM = '"CourseMate Logbook" <coursematetutorial@gmail.com>';
-const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const hmac = (secret, value) => createHmac('sha256', secret).update(value).digest('hex');
 const safeEqual = (a, b) => {
     const left = Buffer.from(String(a || ''), 'hex');
@@ -64,7 +64,7 @@ module.exports = async function handler(req, res) {
             if (!await enforceRateLimit(req, res, { route: 'logbook-history-verify-email', identity: email, includeIp: false, limit: 10, windowSeconds: 600 })) return;
             const code = String(req.body?.code || '').trim();
             const challenge = String(req.body?.challenge || '');
-            if (!/^\\d{6}$/.test(code) || challenge.length > 3000 || !challenge.includes('.')) {
+            if (!/^\d{6}$/.test(code) || challenge.length > 3000 || !challenge.includes('.')) {
                 return res.status(400).json({ error: 'Enter the six-digit code sent to your email.' });
             }
             const [payload, signature] = challenge.split('.');
@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
             }
             const { data: orders, error } = await db.from('logbook_orders')
                 .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
-                .ilike('email', email).order('order_date', { ascending: false }).limit(100);
+                .ilike('email', email).order('order_date', { ascending: false }).limit(1000);
             if (error) throw error;
             return res.status(200).json({ success: true, orders: orders || [] });
         }
