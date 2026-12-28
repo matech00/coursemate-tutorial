@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 const CART_KEY="logbookCart";
-const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value:[];}catch{return[];}};
+const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.min(20,Math.floor(Number(item.quantity)||1)))})):[];}catch{return[];}};
 const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
 export default function StudentLogbookCart(){
   const [cart,setCart]=useState(readCart);
   useEffect(()=>{const sync=()=>setCart(readCart());window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[]);
-  const remove=code=>{const next=cart.filter(item=>String(item.code)!==String(code));localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
+  const save=next=>{localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
+  const remove=code=>save(cart.filter(item=>String(item.code)!==String(code)));
+  const changeQuantity=(code,delta)=>{const next=cart.map(item=>String(item.code)===String(code)?{...item,quantity:Math.max(1,Math.min(20,(Number(item.quantity)||1)+delta))}:item);save(next);};
   const isAdmin=Boolean(localStorage.getItem("adminEmail")),isStudent=localStorage.getItem("isTutorialStudent")==="true";
   const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(key=>localStorage.removeItem(key));sessionStorage.clear();window.location.href="../../index.html";};
-  const total=cart.reduce((sum,item)=>sum+(Number(item.price)||0),0);
+  const total=cart.reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.quantity)||1),0);
+  const unitCount=cart.reduce((sum,item)=>sum+(Number(item.quantity)||1),0);
   return <div className="logbook-cart-page"><style>{String.raw`
         :root { --bg: #f9fafb; --card: #fff; --text: #111827; --border: #e5e7eb; --muted: #6b7280; --primary: #008751; --primary-light: #E8F5E9; --primary-dark: #006d3f; }
         * { box-sizing: border-box; }
@@ -60,6 +63,9 @@ export default function StudentLogbookCart(){
             color: var(--text);
             line-height: 1.3;
         }
+        .quantity-control { display:flex; align-items:center; gap:.55rem; margin-top:.55rem; }
+        .quantity-control button { width:30px; height:30px; border:1px solid var(--border); border-radius:7px; background:var(--bg); color:var(--text); cursor:pointer; font-size:1rem; }
+        .quantity-control span { min-width:20px; text-align:center; font-weight:700; }
         .cart-item .price {
             font-size: 1rem;
             font-weight: 700;
@@ -153,8 +159,8 @@ export default function StudentLogbookCart(){
     </div></nav>
     <div className="container"><div className="page-header"><h1><i className="fas fa-shopping-cart"/> Your Cart</h1><p>Review your items and proceed to checkout.</p></div>
       {cart.length===0?<div className="empty-state"><i className="fas fa-shopping-cart"/><h2>Your cart is empty</h2><p>Add some logbooks to get started.</p><a href="shop.html" className="btn btn-primary" style={{display:"inline-flex",width:"auto",padding:".75rem 1.75rem"}}><i className="fas fa-book"/> Browse Logbooks</a></div>:<div className="cart-card">
-        {cart.map(item=><div className="cart-item" key={item.code}><div className="info"><div className="code">{item.code}</div><div className="name">{item.name}</div><div className="price">{money(item.price)}</div></div><button type="button" className="remove-btn" title="Remove" aria-label={`Remove ${item.code}`} onClick={()=>remove(item.code)}><i className="fas fa-trash"/></button></div>)}
-        <div className="total-row"><span className="label">Total ({cart.length} {cart.length===1?"item":"items"})</span><span className="value">{money(total)}</span></div>
+        {cart.map(item=><div className="cart-item" key={item.code}><div className="info"><div className="code">{item.code}</div><div className="name">{item.name}</div><div className="price">{money(item.price)} each · {money(Number(item.price||0)*(Number(item.quantity)||1))} total</div><div className="quantity-control"><button type="button" aria-label={`Decrease ${item.code} quantity`} onClick={()=>changeQuantity(item.code,-1)} disabled={item.quantity<=1}>−</button><span>{item.quantity}</span><button type="button" aria-label={`Increase ${item.code} quantity`} onClick={()=>changeQuantity(item.code,1)} disabled={unitCount>=20||item.quantity>=20}>+</button><span>copies</span></div></div><button type="button" className="remove-btn" title="Remove" aria-label={`Remove ${item.code}`} onClick={()=>remove(item.code)}><i className="fas fa-trash"/></button></div>)}
+        <div className="total-row"><span className="label">Total ({unitCount} {unitCount===1?"copy":"copies"})</span><span className="value">{money(total)}</span></div>
         <button type="button" className="btn btn-primary" style={{marginTop:"1rem"}} onClick={()=>window.location.href="checkout.html"}><i className="fas fa-arrow-right"/> Proceed to Checkout</button>
         <a href="shop.html" className="btn btn-outline"><i className="fas fa-plus"/> Add More Logbooks</a>
       </div>}
