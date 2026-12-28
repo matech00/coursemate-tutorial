@@ -31,13 +31,10 @@ function LoginPage() {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError) throw authError;
       const user = data.user;
-      localStorage.setItem("studentEmail", email.trim());
-      localStorage.setItem("studentName", user.user_metadata?.full_name || "");
-
-      const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+      const { data: admin, error: adminError }      const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
       if (adminError) throw adminError;
       if (admin) {
-        localStorage.removeItem("isTutorialStudent"); localStorage.removeItem("isSeller");
+        ["studentEmail","studentName","isTutorialStudent","isSeller","sellerCode","sellerName","sellerEmail"].forEach(key => localStorage.removeItem(key));
         localStorage.setItem("adminEmail", email.trim()); localStorage.setItem("adminRole", admin.role || "admin");
         window.location.href = "/admin/dashboard.html"; return;
       }
@@ -45,7 +42,7 @@ function LoginPage() {
       const { data: seller, error: sellerError } = await supabase.from("sellers").select("id, seller_code, name").eq("user_id", user.id).maybeSingle();
       if (sellerError) throw sellerError;
       if (seller) {
-        localStorage.removeItem("isTutorialStudent"); localStorage.removeItem("adminEmail");
+        ["studentEmail","studentName","isTutorialStudent","adminEmail","adminRole"].forEach(key => localStorage.removeItem(key));
         localStorage.setItem("isSeller", "true"); localStorage.setItem("sellerCode", seller.seller_code);
         localStorage.setItem("sellerName", seller.name); localStorage.setItem("sellerEmail", email.trim());
         window.location.href = "/admin/seller-dashboard.html"; return;
@@ -53,12 +50,16 @@ function LoginPage() {
 
       const { data: student, error: studentError } = await supabase.from("students").select("user_id, is_tutorial_student, payment_status").eq("user_id", user.id).maybeSingle();
       if (studentError) throw studentError;
+      localStorage.removeItem("adminEmail"); localStorage.removeItem("adminRole");
+      localStorage.removeItem("isSeller"); localStorage.removeItem("sellerCode"); localStorage.removeItem("sellerName"); localStorage.removeItem("sellerEmail");
+      localStorage.setItem("studentEmail", email.trim());
+      localStorage.setItem("studentName", user.user_metadata?.full_name || student?.full_name || "");
       if (student?.is_tutorial_student === true) localStorage.setItem("isTutorialStudent", "true");
       else localStorage.removeItem("isTutorialStudent");
 
       const redirect = new URLSearchParams(window.location.search).get("redirect");
       if (redirect === "logbook/shop") { window.location.href = "/student/logbook/shop.html"; return; }
-      if (redirect === "dashboard") { window.location.href = "/student/dashboard.html"; return; }
+      if (redirect === "dashboard" && student?.is_tutorial_student === true) { window.location.href = "/student/dashboard.html"; return; }
       if (redirect === "enroll-tutorial") {
         if (student?.is_tutorial_student === true) {
           window.location.href = ["pending", "expired"].includes(student.payment_status) ? "/payment.html" : "/student/dashboard.html";
