@@ -68,15 +68,26 @@ export default function AdminPrintOrders() {
  };
  const doPrint=async(order,sendEmail)=>{
   setBusy(true);
+  const printWindow=window.open("about:blank","_blank");
   try {
+   if(!printWindow) throw new Error("The browser blocked the print window. Allow pop-ups and try again.");
    const parts=codesOf(order);
    if(!parts.length) throw new Error("No logbook course code was found for this order.");
+   const combinedPdf=await PDFLib.PDFDocument.create();
    for(const code of parts){
-    const url=await generateOrderPDF({...order,logbook_code:code});
-    const win=window.open(url,"_blank");
-    if(!win) throw new Error("The browser blocked the PDF window. Allow pop-ups and try again.");
-    win.onload=()=>win.print();
+    const sourceUrl=await generateOrderPDF({...order,logbook_code:code});
+    try{
+     const sourceBytes=await fetch(sourceUrl).then(response=>response.arrayBuffer());
+     const sourcePdf=await PDFLib.PDFDocument.load(sourceBytes);
+     const pages=await combinedPdf.copyPages(sourcePdf,sourcePdf.getPageIndices());
+     pages.forEach(page=>combinedPdf.addPage(page));
+    }finally{URL.revokeObjectURL(sourceUrl);}
    }
+   const combinedBytes=await combinedPdf.save();
+   const combinedUrl=URL.createObjectURL(new Blob([combinedBytes],{type:"application/pdf"}));
+   printWindow.onload=()=>printWindow.print();
+   printWindow.location.href=combinedUrl;
+   setTimeout(()=>URL.revokeObjectURL(combinedUrl),60000);
    if(sendEmail){
     const {data:{session}}=await supabase.auth.getSession();
     if(!session?.access_token) throw new Error("Administrator session expired.");
@@ -84,8 +95,8 @@ export default function AdminPrintOrders() {
     if(!response.ok) throw new Error("PDF opened, but pickup email could not be sent.");
    }
    if(sendEmail) await updateStatus(order,{status:"ready",printed_by:adminEmail,printed_at:new Date().toISOString(),print_count:(order.print_count||0)+1},"Order marked ready. Pickup email request completed.");
-   else notify("Reprint opened.","success");
-  }catch(err){notify(err.message||"Printing failed.","error");}
+   else notify("Combined reprint opened.","success");
+  }catch(err){if(printWindow&&!printWindow.closed)printWindow.close();notify(err.message||"Printing failed.","error");}
   finally{setBusy(false);}
  };
  const doDelete=async()=>{
