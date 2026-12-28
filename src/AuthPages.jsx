@@ -399,16 +399,29 @@ function GoogleSuccessPage() {
         if(error)throw error;
         if(!session){window.location.href="/login.html";return;}
         const user=session.user;
-        const {data:admin,error:adminError}=await supabase.from("admins").select("user_id").eq("user_id",user.id).maybeSingle();
+        const {data:admin,error:adminError}=await supabase.from("admins").select("role").eq("user_id",user.id).maybeSingle();
         if(adminError)throw adminError;
-        if(admin){window.location.href="/admin/dashboard.html";return;}
+        if(admin){
+          ["studentEmail","studentName","isTutorialStudent","isSeller","sellerCode","sellerName","sellerEmail"].forEach(key=>localStorage.removeItem(key));
+          localStorage.setItem("adminEmail",user.email||"");
+          localStorage.setItem("adminRole",admin.role||"admin");
+          window.location.href=admin.role==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html";return;
+        }
         const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
         if(sellerError)throw sellerError;
-        if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
-        const {data:student,error:studentError}=await supabase.from("students").select("user_id,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
+        if(seller){
+          ["studentEmail","studentName","isTutorialStudent","adminEmail","adminRole"].forEach(key=>localStorage.removeItem(key));
+          localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");
+          window.location.href="/admin/seller-dashboard.html";return;
+        }
+        const {data:student,error:studentError}=await supabase.from("students").select("user_id,full_name,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
         if(studentError)throw studentError;
-        if(!student){window.location.href="/complete-profile.html?source=tutorial";return;}
-        if(student.is_tutorial_student===false){window.location.href="/student/logbook/shop.html";return;}
+        ["adminEmail","adminRole","isSeller","sellerCode","sellerName","sellerEmail"].forEach(key=>localStorage.removeItem(key));
+        if(!student){localStorage.removeItem("isTutorialStudent");localStorage.setItem("studentEmail",user.email||"");localStorage.setItem("studentName",user.user_metadata?.full_name||"");window.location.href="/complete-profile.html?source=tutorial";return;}
+        localStorage.setItem("studentEmail",user.email||"");
+        localStorage.setItem("studentName",student.full_name||user.user_metadata?.full_name||"");
+        if(student.is_tutorial_student===false){localStorage.removeItem("isTutorialStudent");window.location.href="/student/logbook/shop.html";return;}
+        localStorage.setItem("isTutorialStudent","true");
         if(!student.phone||!student.department||!student.program||!student.level){window.location.href="/complete-profile.html?source=tutorial";return;}
         if(["pending","expired"].includes(student.payment_status)){window.location.href="/payment.html";return;}
         window.location.href="/student/dashboard.html";
