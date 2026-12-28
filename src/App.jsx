@@ -63,7 +63,7 @@ export default function App() {
   else if (path.endsWith("/admin/super-settings.html")) page = <AdminAccessGuard requiredRole="super_admin"><AdminSuperSettings /></AdminAccessGuard>;
   else if (path.endsWith("/payment.html")) page = <PaymentPage />;
   else if (path.endsWith("/admin/settings.html")) page = <AdminAccessGuard><AdminSettings /></AdminAccessGuard>;
-  else page = <LandingPage />;
+  else page = <main style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: "12px", padding: "24px", textAlign: "center", fontFamily: "Inter, system-ui, sans-serif", color: "#1f2937" }}><h1 style={{ margin: 0, fontSize: "28px" }}>Page not found</h1><p style={{ margin: 0, color: "#6b7280" }}>The page you are looking for may have moved or no longer exists.</p><a href="/" style={{ justifySelf: "center", color: "#008751", fontWeight: 600 }}>Return to CourseMate</a></main>;
 
   return (
     <Suspense fallback={<main aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "24px", color: "#374151", fontFamily: "Inter, system-ui, sans-serif" }}>Loading CourseMate...</main>}>
