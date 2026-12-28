@@ -173,7 +173,12 @@ export default function PaymentPage() {
     }
 
     const amount = plan === "full" ? fees.full : fees.monthly;
-    const paystackKey = window.PAYSTACK_PUBLIC_KEY || "pk_test_bab718f93005134c2437a6f9fe83f3f8db6d966a";
+    const paystackKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if (typeof paystackKey !== "string" || !/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)) {
+      setNotice("Payment service is not configured. Please contact support before making a payment.");
+      setNoticeType("error");
+      return;
+    }
     const reference = "CMT-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
     setPaying(true);
     setNotice("");
