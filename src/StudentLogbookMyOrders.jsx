@@ -5,6 +5,19 @@ const STATUS_LABELS={accepted:"Order Received",processing:"Being Prepared",ready
 const STATUS_BADGE={accepted:"badge-accepted",processing:"badge-processing",ready:"badge-ready",picked_up:"badge-picked_up"};
 const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
 const dateValue=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?"---":date.toLocaleDateString();};
+const orderItems=order=>{
+ const codes=(order.logbook_code||"").split(",").map(value=>value.trim()).filter(Boolean);
+ const names=(order.logbook_name||"").split(" | ").map(value=>value.trim());
+ const grouped=new Map();
+ codes.forEach((code,index)=>{
+  const name=names[index]?.replace(new RegExp("^"+code.replace(/[.*+?^${}()|[\]\\]/g,"\\const dateValue=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?"---":date.toLocaleDateString();};")+"\\s*-\\s*"),"")||"";
+  const key=code+"::"+name;
+  const item=grouped.get(key)||{code,name,quantity:0};
+  item.quantity+=1;
+  grouped.set(key,item);
+ });
+ return Array.from(grouped.values());
+};
 
 export default function StudentLogbookMyOrders(){
  const [orderNumber,setOrderNumber]=useState("");
@@ -17,5 +30,5 @@ export default function StudentLogbookMyOrders(){
  const order=state.order;
  return <div className="logbook-my-orders"><style>{PAGE_STYLES}</style><nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{admin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="shop.html"><i className="fas fa-book"/> Shop</a></>:student?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><button type="button" className="btn btn-primary" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}</div></nav>
  <div className="container"><div className="card"><h1><i className="fas fa-list"/> My Orders</h1><p style={{color:"var(--muted)",margin:0}}>Track all your logbook orders in one place.</p><form className="search-row" onSubmit={search}><input aria-label="Order number" value={orderNumber} onChange={e=>setOrderNumber(e.target.value)} placeholder="Enter your order number..." required/><input aria-label="Checkout email" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter the email used at checkout..." required/><button className="btn btn-primary" type="submit" disabled={busy}><i className="fas fa-search"/> {busy?"Searching...":"Search"}</button></form><p style={{fontSize:".8rem",color:"var(--muted)",marginTop:".5rem"}}>Enter both details from your order confirmation. This protects other customers’ order information.</p></div>
- <div id="resultsContainer">{state.status==="success"&&order?<div className="order-card"><div className="order-header"><span className="order-number">{order.order_number}</span><span className={"badge "+(STATUS_BADGE[order.status]||"badge-accepted")}>{STATUS_LABELS[order.status]||order.status}</span></div><div className="order-grid">{[["Logbook",(order.logbook_code||"---")+" - "+(order.logbook_name||"")],["Amount",money(order.amount)],["Order Date",dateValue(order.order_date)],["Student",order.student_name||"---"],["Matric",order.matric_number||"---"],["Level / Group",(order.level||"---")+" / "+(order.student_group||"---")]].map(([label,value])=><div className="order-field" key={label}><span className="label">{label}</span><span className="value">{value}</span></div>)}</div></div>:<div className="empty-state"><i className={"fas "+(state.status==="loading"?"fa-spinner fa-spin":state.status==="error"?"fa-inbox":"fa-search")}/><p>{state.message}</p></div>}</div></div></div>;
+ <div id="resultsContainer">{state.status==="success"&&order?<div className="order-card"><div className="order-header"><span className="order-number">{order.order_number}</span><span className={"badge "+(STATUS_BADGE[order.status]||"badge-accepted")}>{STATUS_LABELS[order.status]||order.status}</span></div><div className="order-grid">{[["Logbooks",orderItems(order).map(item=>`${item.code}${item.quantity>1?` × ${item.quantity}`:""}${item.name?` - ${item.name}`:""}`).join(", ")||"---"],["Total Copies",orderItems(order).reduce((sum,item)=>sum+item.quantity,0)],["Amount",money(order.amount)],["Order Date",dateValue(order.order_date)],["Student",order.student_name||"---"],["Matric",order.matric_number||"---"],["Level / Group",(order.level||"---")+" / "+(order.student_group||"---")]].map(([label,value])=><div className="order-field" key={label}><span className="label">{label}</span><span className="value">{value}</span></div>)}</div></div>:<div className="empty-state"><i className={"fas "+(state.status==="loading"?"fa-spinner fa-spin":state.status==="error"?"fa-inbox":"fa-search")}/><p>{state.message}</p></div>}</div></div></div>;
 }
