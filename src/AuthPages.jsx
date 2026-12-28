@@ -174,6 +174,10 @@ function RegisterPage() {
       }else{
         user=data.user;
         if(!user)throw new Error("User creation failed.");
+        if(!data.session){
+          setError("Your account has been created. Please confirm your email, then log in to complete your registration.");
+          return;
+        }
       }
       }
       const {error:insertError}=await supabase.from("students").insert({user_id:user.id,full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),is_tutorial_student:isTutorial,department:isTutorial?(departments.find(x=>x.id===department)?.name||""):"",program:isTutorial?(programs.find(x=>x.id===program)?.name||""):"",level:isTutorial?level:""});
