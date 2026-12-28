@@ -10,7 +10,8 @@ const orderItems=order=>{
  const names=(order.logbook_name||"").split(" | ").map(value=>value.trim());
  const grouped=new Map();
  codes.forEach((code,index)=>{
-  const name=names[index]?.replace(new RegExp("^"+code.replace(/[.*+?^${}()|[\]\\]/g,"\\const dateValue=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?"---":date.toLocaleDateString();};")+"\\s*-\\s*"),"")||"";
+  const rawName=names[index]||"";
+  const name=rawName.startsWith(code+" - ")?rawName.slice(code.length+3):rawName;
   const key=code+"::"+name;
   const item=grouped.get(key)||{code,name,quantity:0};
   item.quantity+=1;
