@@ -48,7 +48,7 @@ function LoginPage() {
         window.location.href = "/admin/seller-dashboard.html"; return;
       }
 
-      const { data: student, error: studentError } = await supabase.from("students").select("user_id, is_tutorial_student, payment_status").eq("user_id", user.id).maybeSingle();
+      const { data: student, error: studentError } = await supabase.from("students").select("user_id, full_name, is_tutorial_student, payment_status, phone, department, program, level").eq("user_id", user.id).maybeSingle();
       if (studentError) throw studentError;
       localStorage.removeItem("adminEmail"); localStorage.removeItem("adminRole");
       localStorage.removeItem("isSeller"); localStorage.removeItem("sellerCode"); localStorage.removeItem("sellerName"); localStorage.removeItem("sellerEmail");
@@ -122,18 +122,31 @@ function RegisterPage() {
     const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
     if(sellerError){setError("Could not verify your account role. Please refresh.");return;}
     if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
-    const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student").eq("user_id",user.id).maybeSingle();
+    const {data:student,error:studentError}=await supabase.from("students").select("is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
     if(studentError){setError("Could not verify your student account. Please refresh.");return;}
-    if(student?.is_tutorial_student===true){ localStorage.setItem("isTutorialStudent","true"); window.location.href="/student/dashboard.html"; }
-    else if(student?.is_tutorial_student===false){ localStorage.removeItem("isTutorialStudent"); window.location.href="/student/logbook/shop.html"; }
-    else if(user.app_metadata?.provider==="google") window.location.href="/complete-profile.html?source=tutorial";
-    else {
-      setResumeSession(true);
-      setEmail(user.email||"");
-      setFullName(user.user_metadata?.full_name||"");
-      setPhone(user.user_metadata?.phone||"");
-      setError("Your account is signed in but its student registration is incomplete. Complete the registration form below to continue.");
+    if(student?.is_tutorial_student===true){
+      localStorage.setItem("isTutorialStudent","true");
+      localStorage.setItem("studentEmail",user.email||"");
+      if(!student.phone||!student.department||!student.program||!student.level){
+        if(user.app_metadata?.provider==="google")window.location.href="/complete-profile.html?source=tutorial";
+        else {setResumeSession(true);setEmail(user.email||"");setFullName(user.user_metadata?.full_name||"");setPhone(user.user_metadata?.phone||"");setError("Your student registration is incomplete. Complete the registration form below to continue.");}
+        return;
+      }
+      window.location.href=["pending","expired"].includes(student.payment_status)?"/payment.html":"/student/dashboard.html";
+      return;
     }
+    if(student?.is_tutorial_student===false){
+      localStorage.removeItem("isTutorialStudent");
+      if(isTutorial)window.location.href="/complete-profile.html?source=tutorial";
+      else window.location.href="/student/logbook/shop.html";
+      return;
+    }
+    if(user.app_metadata?.provider==="google"){window.location.href="/complete-profile.html?source=tutorial";return;}
+    setResumeSession(true);
+    setEmail(user.email||"");
+    setFullName(user.user_metadata?.full_name||"");
+    setPhone(user.user_metadata?.phone||"");
+    setError("Your account is signed in but its student registration is incomplete. Complete the registration form below to continue.");
   } return ()=>{active=false;}; },[isTutorial]);
 
   useEffect(()=>{ let active=true; setPrograms([]); setProgram(""); if(!department)return;
