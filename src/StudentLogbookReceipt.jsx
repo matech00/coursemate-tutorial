@@ -21,6 +21,7 @@ const STYLES = `
 `;
 
 const money = value => "₦" + Number(value || 0).toLocaleString("en-NG");
+const copyCount = order => (order?.logbook_code || "").split(",").map(code=>code.trim()).filter(Boolean).length || 1;
 const dateValue = value => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-NG", {day:"2-digit",month:"long",year:"numeric"});
@@ -82,7 +83,7 @@ export default function StudentLogbookReceipt() {
           <p className="receipt-subtitle">Show this receipt to collect your logbook</p>
           <div className="instant-id-box"><div className="label">Instant Buy ID</div><div className="value">{order.order_number}</div></div>
           <div className="receipt-details">
-            {[["Buyer Name",order.student_name],["Logbook",order.logbook_code],["Logbook Name",order.logbook_name],["Amount Paid",money(order.amount)],["Seller Code",order.referrer_code || "N/A"],["Date",dateValue(order.order_date)],["Time",timeValue(order.order_date)]].map(([label,value])=><div className="row" key={label}><span className="label">{label}</span><span className="value">{value || "—"}</span></div>)}
+            {[["Buyer Name",order.student_name],["Logbook",order.logbook_code],["Logbook Name",order.logbook_name],["Quantity",copyCount(order)],["Amount Paid",money(order.amount)],["Seller Code",order.referrer_code || "N/A"],["Date",dateValue(order.order_date)],["Time",timeValue(order.order_date)]].map(([label,value])=><div className="row" key={label}><span className="label">{label}</span><span className="value">{value || "—"}</span></div>)}
           </div>
           <div className="instruction-banner"><i className="fas fa-hand-point-right"/><div><strong>Show this to the seller</strong> to collect your logbook. Keep this receipt open or take a screenshot.</div></div>
           <button type="button" onClick={()=>window.print()} className="receipt-btn receipt-btn-primary"><i className="fas fa-print"/> Print Receipt</button>
