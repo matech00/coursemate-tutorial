@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 
 const CART_KEY = "logbookCart";
-const readCart = () => { try { const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]"); return Array.isArray(value)?value:[]; } catch { return []; } };
+const readCart = () => { try { const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]"); return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.floor(Number(item.quantity)||1))})):[]; } catch { return []; } };
 const money = value => "₦" + Number(value||0).toLocaleString("en-NG");
 
 export default function StudentLogbookShop() {
@@ -13,7 +13,7 @@ export default function StudentLogbookShop() {
   useEffect(()=>{ let active=true; supabase.from("logbooks").select("*").order("code").then(({data,error})=>{if(!active)return;if(error){console.error("Load error:",error);setStatus("error");return;}setBooks(data||[]);setStatus(data?.length?"ready":"empty");}); return()=>{active=false;}; },[]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(null),3500);return()=>window.clearTimeout(timer);},[toast]);
   const saveCart=next=>{localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
-  const toggleCart=book=>{const code=String(book.code);if(cart.some(item=>String(item.code)===code)){saveCart(cart.filter(item=>String(item.code)!==code));setToast({message:(book.name||code)+" removed from cart",type:"warning"});}else{saveCart([...cart,{code,name:book.name||"",price:Number(book.price||0)}]);setToast({message:(book.name||code)+" added to cart",type:"success"});}};
+  const toggleCart=book=>{const code=String(book.code);if(cart.some(item=>String(item.code)===code)){saveCart(cart.filter(item=>String(item.code)!==code));setToast({message:(book.name||code)+" removed from cart",type:"warning"});}else{const count=cart.reduce((sum,item)=>sum+(Number(item.quantity)||1),0);if(count>=20){setToast({message:"You can order a maximum of 20 copies per order.",type:"warning"});return;}saveCart([...cart,{code,name:book.name||"",price:Number(book.price||0),quantity:1}]);setToast({message:(book.name||code)+" added to cart",type:"success"});}};
   const instantBuy=book=>{sessionStorage.setItem("selectedLogbook",JSON.stringify({code:book.code,name:book.name,price:Number(book.price||0)}));window.location.href="quick-buy.html";};
   const isAdmin=Boolean(localStorage.getItem("adminEmail"));
   const isStudent=localStorage.getItem("isTutorialStudent")==="true";
