@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
         if (action === 'request_code') {
             if (!await enforceRateLimit(req, res, { route: 'logbook-history-code-ip', limit: 3, windowSeconds: 600 })) return;
             if (!await enforceRateLimit(req, res, { route: 'logbook-history-code-email', identity: email, includeIp: false, limit: 3, windowSeconds: 600 })) return;
-            const { count, error } = await db.from('logbook_orders').select('order_number', { count: 'exact', head: true }).ilike('email', email);
+            const { count, error } = await db.from('logbook_orders').select('order_number', { count: 'exact', head: true }).eq('email', email);
             if (error) throw error;
             if (count > 0) {
                 const code = String(randomInt(0, 1000000)).padStart(6, '0');
@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
             }
             const { data: orders, error } = await db.from('logbook_orders')
                 .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
-                .ilike('email', email).order('order_date', { ascending: false }).limit(1000);
+                .eq('email', email).order('order_date', { ascending: false }).limit(1000);
             if (error) throw error;
             return res.status(200).json({ success: true, orders: orders || [] });
         }
