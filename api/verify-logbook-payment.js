@@ -1,6 +1,7 @@
 const applyCors = require('../lib/api-cors');
 const { createClient } = require('@supabase/supabase-js');
 const nodemailer = require('nodemailer');
+const enforceRateLimit = require('../lib/api-rate-limit');
 
 const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const customField = (metadata, name) => Array.isArray(metadata?.custom_fields)
@@ -23,6 +24,9 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         if (!/^CMT-[A-F0-9]{32}$/.test(orderNumber) || !reference || reference.length > 100) {
             return res.status(400).json({ error: 'Invalid order or payment reference.' });
         }
+
+        if (!await enforceRateLimit(req, res, { route: 'verify-logbook-payment-ip', limit: 10, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'verify-logbook-payment-pair', identity: orderNumber.toUpperCase() + ':' + reference, includeIp: false, limit: 5, windowSeconds: 600 })) return;
 
         const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
         const { data: order, error: orderError } = await db.from('logbook_orders')
