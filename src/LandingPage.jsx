@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import heroImage from "../hero.jpg";
+import aboutImage from "../about.jpg";
+import tutorialImage from "../tutorial.jpg";
 
 function LandingHowItWorks() {
   return <section id="how-it-works" className="py-16 bg-white">
@@ -9,7 +12,7 @@ function LandingHowItWorks() {
         <p className="text-lg text-gray-600">From your house to the classroom — all online.</p>
       </div>
       <div className="grid md:grid-cols-2 gap-12 items-center">
-        <div className="fade-up order-2 md:order-1"><img src="tutorial.jpg" alt="Student with study materials" loading="lazy" className="how-image" /></div>
+        <div className="fade-up order-2 md:order-1"><img src={tutorialImage} alt="Student with study materials" loading="lazy" className="how-image" /></div>
         <div className="fade-up space-y-6 order-1 md:order-2">
           <div className="flex items-start gap-4"><div className="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">1</div><div><h3 className="font-semibold text-gray-900 text-lg">Register Online</h3><p className="text-sm text-gray-500 mt-1">Create your account, choose your department, and enroll in the program.</p></div></div>
           <div className="flex items-start gap-4"><div className="w-12 h-12 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">2</div><div><h3 className="font-semibold text-gray-900 text-lg">Complete Payment</h3><p className="text-sm text-gray-500 mt-1">Pay securely online — full program fee or monthly instalment.</p></div></div>
@@ -24,7 +27,7 @@ function LandingAbout() {
   return <section id="about" className="py-16 bg-gray-50">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="grid md:grid-cols-2 gap-12 items-center">
-        <div className="fade-up"><img src="about.jpg" alt="Students studying together" loading="lazy" className="about-image" /></div>
+        <div className="fade-up"><img src={aboutImage} alt="Students studying together" loading="lazy" className="about-image" /></div>
         <div className="fade-up">
           <span className="inline-block px-4 py-2 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-4">About Us</span>
           <h2 className="text-3xl font-bold text-gray-900 mb-4">What is CourseMate Tutorial?</h2>
@@ -106,7 +109,7 @@ function LandingHero() {
           </div>
           <div className="fade-up relative flex justify-center">
             <div className="hero-image-wrap w-full max-w-md">
-              <img src="hero.jpg" alt="Student celebrating graduation" loading="eager" />
+              <img src={heroImage} alt="Student celebrating graduation" loading="eager" />
               <div className="hero-image-overlay">
                 <div className="stat"><div className="value">90+</div><div className="label">Students</div></div>
                 <div className="divider"></div>
