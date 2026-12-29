@@ -55,7 +55,7 @@ export default function PaymentPage() {
 
         const { data: studentRecord, error: studentError } = await supabase
           .from("students")
-          .select("payment_status, student_id, is_tutorial_student")
+          .select("payment_status, student_id, is_tutorial_student, phone, department, program, level")
           .eq("user_id", currentUser.id)
           .maybeSingle();
 
@@ -70,6 +70,11 @@ export default function PaymentPage() {
         }
         if (studentRecord.is_tutorial_student !== true) {
           window.location.replace("/student/logbook/shop.html");
+          return;
+        }
+        if (!studentRecord.phone || !studentRecord.department || !studentRecord.program || !studentRecord.level) {
+          const isGoogleUser = currentUser.app_metadata?.provider === "google";
+          window.location.replace(isGoogleUser ? "/complete-profile.html?source=tutorial" : "/register.html?source=tutorial&resume=1");
           return;
         }
         setStudent(studentRecord);
