@@ -87,13 +87,13 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         if (body.type === 'instant_sale') {
             const instantId = String(body.instant_id || '').trim();
             const reference = String(body.reference || '').trim();
-            if (!instantId || instantId.length > 100 || !reference || reference.length > 100) return res.status(400).json({ error: 'Invalid instant sale reference.' });
+            if (!/^INST-[A-F0-9]{32}$/.test(instantId) || !reference || reference.length > 100) return res.status(400).json({ error: 'Invalid instant sale reference.' });
             const secret = process.env.PAYSTACK_SECRET_KEY;
             if (!secret) return res.status(500).json({ error: 'Payment verification is not configured.' });
             const { data: order } = await supabase.from('logbook_orders')
-                .select('order_number,email,student_name,logbook_code,logbook_name,amount,referrer_code,payment_reference,status')
+                .select('order_number,email,student_name,logbook_code,logbook_name,amount,referrer_code,payment_reference,status,order_type')
                 .eq('order_number', instantId).maybeSingle();
-            if (!order) return res.status(404).json({ error: 'Instant order not found.' });
+            if (!order || order.order_type !== 'instant') return res.status(404).json({ error: 'Instant order not found.' });
             if (order.status === 'paid_instant' && order.payment_reference === reference) return res.status(200).json({ success: true, alreadyProcessed: true });
             if (order.status !== 'pending' || order.payment_reference) return res.status(409).json({ error: 'Order is not awaiting payment.' });
             const { data: reusedReference, error: referenceError } = await supabase.from('logbook_orders')
