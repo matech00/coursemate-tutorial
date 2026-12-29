@@ -100,6 +100,11 @@ export default function StudentIDCard() {
           window.location.replace("/student/logbook/shop.html");
           return;
         }
+        if (!data.phone || !data.department || !data.program || !data.level) {
+          const isGoogleUser = user.app_metadata?.provider === "google";
+          window.location.replace(isGoogleUser ? "/complete-profile.html?source=tutorial" : "/register.html?source=tutorial&resume=1");
+          return;
+        }
         if (!["paid", "monthly_active"].includes(data.payment_status)) {
           window.location.replace("/payment.html");
           return;
