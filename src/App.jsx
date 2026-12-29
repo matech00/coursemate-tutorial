@@ -35,7 +35,8 @@ export default function App() {
   const path = window.location.pathname.toLowerCase();
 
   let page;
-  if (["/login.html", "/register.html", "/forgot-password.html", "/reset-password.html", "/complete-profile.html", "/google-success.html"].some(route => path.endsWith(route))) page = <AuthPages />;
+  if (path === "/" || path === "/index.html") page = <LandingPage />;
+  else if (["/login.html", "/register.html", "/forgot-password.html", "/reset-password.html", "/complete-profile.html", "/google-success.html"].some(route => path.endsWith(route))) page = <AuthPages />;
   else if (path.endsWith("/student/dashboard.html")) page = <StudentDashboard />;
   else if (path.endsWith("/student/profile.html")) page = <StudentProfile />;
   else if (path.endsWith("/student/attendance.html")) page = <StudentAttendance />;
