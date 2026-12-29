@@ -11,6 +11,11 @@ export default function StudentDashboard(){
    const {data:record,error:studentError}=await supabase.from("students").select("*").eq("user_id",user.id).maybeSingle();if(studentError)throw studentError;
    if(record?.is_tutorial_student===true)localStorage.setItem("isTutorialStudent","true");else localStorage.removeItem("isTutorialStudent");
    if(!record||record.is_tutorial_student!==true){location.replace("/student/logbook/shop.html");return;}
+   if(!record.phone||!record.department||!record.program||!record.level){
+    const isGoogleUser=user.app_metadata?.provider==="google";
+    location.replace(isGoogleUser?"/complete-profile.html?source=tutorial":"/register.html?source=tutorial&resume=1");
+    return;
+   }
    if(!["paid","monthly_active"].includes(record.payment_status)){location.replace("/payment.html");return;}
    const [progress,notes]=await Promise.all([
     supabase.from("attendance").select("status,session_date").eq("student_id",record.id).order("session_date",{ascending:false}),
