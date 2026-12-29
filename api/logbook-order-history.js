@@ -76,8 +76,12 @@ module.exports = async function handler(req, res) {
                 !safeEqual(data.codeHash, hmac(secret, email + ':' + code + ':' + data.nonce))) {
                 return res.status(400).json({ error: 'The code is invalid or has expired. Request a new code.' });
             }
-            // Consume each signed challenge exactly once. The long fixed window makes the
-            // nonce unique across its entire 10-minute lifetime without adding a DB table.
+            const { data: orders, error } = await db.from('logbook_orders')
+                .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
+                .eq('email', email).order('order_date', { ascending: false }).limit(1000);
+            if (error) throw error;
+            // Consume the challenge only after the order lookup succeeds, so a temporary
+            // database failure does not invalidate a customer's still-valid verification code.
             if (!await enforceRateLimit(req, res, {
                 route: 'logbook-history-challenge-once',
                 identity: data.nonce,
@@ -85,10 +89,6 @@ module.exports = async function handler(req, res) {
                 limit: 1,
                 windowSeconds: 86400
             })) return;
-            const { data: orders, error } = await db.from('logbook_orders')
-                .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
-                .eq('email', email).order('order_date', { ascending: false }).limit(1000);
-            if (error) throw error;
             return res.status(200).json({ success: true, orders: orders || [] });
         }
         return res.status(400).json({ error: 'Invalid request.' });
