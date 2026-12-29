@@ -145,8 +145,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                         await mailer.sendMail({
                             from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL,
                             subject: 'Instant Sale - ' + instantId + ' via ' + (seller?.seller_code || order.referrer_code || 'unknown seller'),
-                            text: 'Verified instant sale.\n' + details + '\nSeller: ' + seller.name + ' (' + (seller.email || 'No seller email') + ')',
-                            html: '<h2>Verified Instant Sale</h2><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p><p>Seller: ' + escapeHtml(seller.name) + ' (' + escapeHtml(seller.email || 'No seller email') + ')</p>'
+                            text: 'Verified instant sale.\n' + details + '\nSeller: ' + (seller?.name || 'Seller record unavailable') + ' (' + (seller?.email || 'No seller email') + ')',
+                            html: '<h2>Verified Instant Sale</h2><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p><p>Seller: ' + escapeHtml(seller?.name || 'Seller record unavailable') + ' (' + escapeHtml(seller?.email || 'No seller email') + ')</p>'
                         });
                         emailSent = true;
                     } catch (adminEmailError) {
