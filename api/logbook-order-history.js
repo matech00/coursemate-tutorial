@@ -71,10 +71,20 @@ module.exports = async function handler(req, res) {
             if (!safeEqual(signature, hmac(secret, payload))) return res.status(400).json({ error: 'Verification failed. Request a new code.' });
             let data;
             try { data = decode(payload); } catch { return res.status(400).json({ error: 'Verification failed. Request a new code.' }); }
-            if (data.email !== email || !Number.isFinite(data.expiresAt) || Date.now() > data.expiresAt ||
+            if (data.email !== email || !/^[a-f0-9]{32}$/.test(data.nonce || '') ||
+                !Number.isFinite(data.expiresAt) || Date.now() > data.expiresAt ||
                 !safeEqual(data.codeHash, hmac(secret, email + ':' + code + ':' + data.nonce))) {
                 return res.status(400).json({ error: 'The code is invalid or has expired. Request a new code.' });
             }
+            // Consume each signed challenge exactly once. The long fixed window makes the
+            // nonce unique across its entire 10-minute lifetime without adding a DB table.
+            if (!await enforceRateLimit(req, res, {
+                route: 'logbook-history-challenge-once',
+                identity: data.nonce,
+                includeIp: false,
+                limit: 1,
+                windowSeconds: 2147483647
+            })) return;
             const { data: orders, error } = await db.from('logbook_orders')
                 .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
                 .eq('email', email).order('order_date', { ascending: false }).limit(1000);
