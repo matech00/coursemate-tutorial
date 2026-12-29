@@ -30,6 +30,11 @@ export default function StudentProfile(){
     const {data,error:studentError}=await supabase.from("students").select("*").eq("user_id",user.id).single();
     if(studentError||!data)throw studentError||new Error("Profile not found.");
     if(data.is_tutorial_student!==true){window.location.replace("/student/logbook/shop.html");return;}
+    if(!data.phone||!data.department||!data.program||!data.level){
+     const isGoogleUser=user.app_metadata?.provider==="google";
+     window.location.replace(isGoogleUser?"/complete-profile.html?source=tutorial":"/register.html?source=tutorial&resume=1");
+     return;
+    }
     if(!["paid","monthly_active"].includes(data.payment_status)){window.location.replace("/payment.html");return;}
     if(!active)return;
     setStudent({...data,email:data.email||user.email||""});
