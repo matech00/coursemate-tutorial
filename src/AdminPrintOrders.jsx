@@ -74,18 +74,24 @@ export default function AdminPrintOrders() {
    const parts=codesOf(order);
    if(!parts.length) throw new Error("No logbook course code was found for this order.");
    const combinedPdf=await PDFLib.PDFDocument.create();
+   const nameEntries=String(order.logbook_name||"").split("|").map(value=>value.trim());
    for(const code of parts){
-    const sourceUrl=await generateOrderPDF({...order,logbook_code:code});
+    const matchingName=nameEntries.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
+    const logbookName=matchingName?matchingName.slice(code.length+3).trim():(parts.length===1?order.logbook_name:code);
+    const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
     try{
-     const sourceBytes=await fetch(sourceUrl).then(response=>response.arrayBuffer());
+     const response=await fetch(sourceUrl);
+     if(!response.ok) throw new Error("Could not generate the PDF for "+code+".");
+     const sourceBytes=await response.arrayBuffer();
      const sourcePdf=await PDFLib.PDFDocument.load(sourceBytes);
      const pages=await combinedPdf.copyPages(sourcePdf,sourcePdf.getPageIndices());
      pages.forEach(page=>combinedPdf.addPage(page));
     }finally{URL.revokeObjectURL(sourceUrl);}
    }
+   if(combinedPdf.getPageCount()<parts.length) throw new Error("The PDF is incomplete. Expected "+parts.length+" logbook copies but generated "+combinedPdf.getPageCount()+" pages. Nothing was sent to the printer.");
    const combinedBytes=await combinedPdf.save();
    const combinedUrl=URL.createObjectURL(new Blob([combinedBytes],{type:"application/pdf"}));
-   printWindow.onload=()=>printWindow.print();
+   printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);
    printWindow.location.href=combinedUrl;
    setTimeout(()=>URL.revokeObjectURL(combinedUrl),60000);
    if(sendEmail){
