@@ -40,13 +40,13 @@ if (req.method === 'OPTIONS') return res.status(204).end();
 
     const body = req.body || {};
     try {
-        const mailer = nodemailer.createTransport({
+        const mailer = process.env.GMAIL_APP_PASSWORD ? nodemailer.createTransport({
             service: 'gmail',
             auth: { user: ADMIN_EMAIL, pass: process.env.GMAIL_APP_PASSWORD }
-        });
-        if (!process.env.GMAIL_APP_PASSWORD) return res.status(500).json({ error: 'Email service is not configured.' });
+        }) : null;
 
         if (body.type === 'feedback') {
+            if (!mailer) return res.status(500).json({ error: 'Email service is not configured.' });
             const name = String(body.full_name || '').trim().slice(0, 120);
             const email = String(body.email || '').trim().slice(0, 254);
             const subject = String(body.subject || '').trim().slice(0, 160);
@@ -67,6 +67,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         const supabase = createAdminClient();
 
         if (body.type === 'ready_for_pickup') {
+            if (!mailer) return res.status(500).json({ error: 'Email service is not configured.' });
             if (!await requireAdmin(req, supabase)) return res.status(403).json({ error: 'Administrator access required.' });
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
@@ -119,18 +120,24 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             if (error?.code === '23505') return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
             if (error || !updated) return res.status(409).json({ error: 'Order payment status could not be updated.' });
             const details = 'Instant ID: ' + instantId + '\nBuyer: ' + order.student_name + ' (' + order.email + ')\nLogbook: ' + order.logbook_code + ' - ' + order.logbook_name + '\nAmount: ₦' + Number(order.amount).toLocaleString('en-NG');
-            await mailer.sendMail({
+            let emailSent = false;
+            if (mailer) {
+                await mailer.sendMail({
                 from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: seller.email,
                 subject: 'New Instant Sale - ' + instantId, text: 'Hello ' + seller.name + ', a buyer has paid for a logbook.\n' + details,
                 html: '<h2>New Instant Sale</h2><p>Hello ' + escapeHtml(seller.name) + ', a buyer has paid for a logbook.</p><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p>'
             });
-            await mailer.sendMail({
+                await mailer.sendMail({
                 from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL,
                 subject: 'Instant Sale - ' + instantId + ' via ' + seller.seller_code,
                 text: 'Verified instant sale.\n' + details + '\nSeller: ' + seller.name + ' (' + seller.email + ')',
                 html: '<h2>Verified Instant Sale</h2><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p><p>Seller: ' + escapeHtml(seller.name) + ' (' + escapeHtml(seller.email) + ')</p>'
-            });
-            return res.status(200).json({ success: true, type: 'instant_sale' });
+                });
+                emailSent = true;
+            } else {
+                console.error('Instant sale notification skipped: email service is not configured.');
+            }
+            return res.status(200).json({ success: true, type: 'instant_sale', emailSent });
         }
         return res.status(400).json({ error: 'Invalid email type.' });
     } catch (error) {
