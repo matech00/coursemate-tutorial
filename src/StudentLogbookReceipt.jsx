@@ -33,6 +33,8 @@ const timeValue = value => {
 
 export default function StudentLogbookReceipt() {
   const [state,setState] = useState({status:"loading",message:"Verifying your payment...",order:null});
+  const [lookupId,setLookupId] = useState("");
+  const [lookupEmail,setLookupEmail] = useState("");
   useEffect(() => {
     let active = true;
     const show = next => { if(active) setState(next); };
@@ -64,6 +66,38 @@ export default function StudentLogbookReceipt() {
     return () => { active = false; };
   }, []);
 
+  const recoverReceipt = async event => {
+    event.preventDefault();
+    const orderNumber = lookupId.trim();
+    const buyerEmail = lookupEmail.trim();
+    if (!orderNumber || !buyerEmail) {
+      setState({status:"error",message:"Enter the Instant Buy ID and the email used at checkout."});
+      return;
+    }
+    setState({status:"loading",message:"Looking up your receipt...",order:null});
+    try {
+      const response = await fetch(window.location.origin + "/api/lookup-logbook-order", {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({order_number:orderNumber,email:buyerEmail})
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.order) throw new Error(payload.error || "No matching order was found.");
+      if (payload.order.order_type !== "instant" && !String(payload.order.order_number || "").startsWith("INST-")) {
+        throw new Error("Those details do not match an instant purchase.");
+      }
+      if (!["paid_instant","collected"].includes(payload.order.status)) {
+        setState({status:"pending",message:"Payment is not confirmed yet. Please wait and refresh this page. Do not pay again."});
+        return;
+      }
+      sessionStorage.setItem("lastInstantOrder",JSON.stringify({
+        instantId:payload.order.order_number,email:buyerEmail,amount:payload.order.amount
+      }));
+      setState({status:"success",order:payload.order});
+    } catch(error) {
+      setState({status:"error",message:error.message || "Could not recover this receipt."});
+    }
+  };
+
   const order = state.order;
   return <>
     <style>{STYLES}</style>
@@ -90,7 +124,13 @@ export default function StudentLogbookReceipt() {
           <a href="shop.html" className="receipt-btn receipt-btn-outline"><i className="fas fa-book"/> Buy Another Logbook</a>
         </>}
         {state.status === "pending" && <div className="empty-state"><i className="fas fa-hourglass-half" style={{color:"#eab308"}}/><h2 className="title">Payment Not Confirmed</h2><p className="text">{state.message}</p><a href="shop.html" className="receipt-btn receipt-btn-primary"><i className="fas fa-arrow-left"/> Back to Shop</a><button type="button" onClick={()=>window.location.reload()} className="receipt-btn receipt-btn-outline"><i className="fas fa-sync"/> Refresh Page</button></div>}
-        {state.status === "error" && <div className="empty-state"><i className="fas fa-receipt"/><h2 className="title">No Receipt Found</h2><p className="text">{state.message}</p><a href="shop.html" className="receipt-btn receipt-btn-primary" style={{display:"inline-flex"}}><i className="fas fa-book"/> Go to Shop</a></div>}
+        {state.status === "error" && <div className="empty-state"><i className="fas fa-receipt"/><h2 className="title">No Receipt Found</h2><p className="text">{state.message}</p><form onSubmit={recoverReceipt} style={{textAlign:"left",margin:"1.25rem 0"}}>
+          <label htmlFor="receipt-order-id" style={{display:"block",fontSize:".85rem",fontWeight:600,marginBottom:".35rem"}}>Instant Buy ID</label>
+          <input id="receipt-order-id" value={lookupId} onChange={event=>setLookupId(event.target.value)} placeholder="INST-..." autoComplete="off" required style={{width:"100%",padding:".75rem",border:"1px solid var(--border)",borderRadius:8,marginBottom:".9rem",font:"inherit"}}/>
+          <label htmlFor="receipt-email" style={{display:"block",fontSize:".85rem",fontWeight:600,marginBottom:".35rem"}}>Checkout email</label>
+          <input id="receipt-email" type="email" value={lookupEmail} onChange={event=>setLookupEmail(event.target.value)} placeholder="Email used for purchase" autoComplete="email" required style={{width:"100%",padding:".75rem",border:"1px solid var(--border)",borderRadius:8,marginBottom:".9rem",font:"inherit"}}/>
+          <button type="submit" className="receipt-btn receipt-btn-primary"><i className="fas fa-search"/> Recover Receipt</button>
+        </form><a href="shop.html" className="receipt-btn receipt-btn-outline" style={{display:"inline-flex"}}><i className="fas fa-book"/> Go to Shop</a></div>}
       </section>
     </main>
   </>;
