@@ -69,6 +69,11 @@ export default function StudentSettings(){
     const {data,error}=await supabase.from("students").select("*").eq("user_id",user.id).maybeSingle();
     if(error)throw error;
     if(!data||data.is_tutorial_student!==true){window.location.href="/student/logbook/shop.html";return;}
+    if(!data.phone||!data.department||!data.program||!data.level){
+     const isGoogleUser=user.app_metadata?.provider==="google";
+     window.location.replace(isGoogleUser?"/complete-profile.html?source=tutorial":"/register.html?source=tutorial&resume=1");
+     return;
+    }
     if(!["paid","monthly_active"].includes(data.payment_status)){window.location.href="/payment.html";return;}
     if(!active)return;setStudent(data);
     const dept=deptRows.find(item=>item.name===data.department);
