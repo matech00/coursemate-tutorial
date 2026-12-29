@@ -111,20 +111,21 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 !validEmail(order.email) || String(tx.customer?.email || '').toLowerCase() !== order.email.toLowerCase()) {
                 return res.status(400).json({ error: 'Payment could not be verified for this order.' });
             }
-            const { data: seller } = await supabase.from('sellers').select('name,email,seller_code').eq('seller_code', order.referrer_code).maybeSingle();
-            if (!seller) return res.status(409).json({ error: 'Seller record is unavailable.' });
             const { data: updated, error } = await supabase.from('logbook_orders')
                 .update({ payment_reference: reference, status: 'paid_instant' })
                 .eq('order_number', instantId).eq('status', 'pending').is('payment_reference', null)
                 .select('order_number').maybeSingle();
             if (error?.code === '23505') return res.status(409).json({ error: 'This payment reference is already linked to another order.' });
             if (error || !updated) return res.status(409).json({ error: 'Order payment status could not be updated.' });
+            const { data: seller, error: sellerLookupError } = await supabase.from('sellers')
+                .select('name,email,seller_code').eq('seller_code', order.referrer_code).maybeSingle();
+            if (sellerLookupError) console.error('Instant sale seller lookup failed:', sellerLookupError.message);
             const details = 'Instant ID: ' + instantId + '\nBuyer: ' + order.student_name + ' (' + order.email + ')\nLogbook: ' + order.logbook_code + ' - ' + order.logbook_name + '\nAmount: ₦' + Number(order.amount).toLocaleString('en-NG');
             let emailSent = false;
             if (!mailer) {
                 console.error('Instant sale notification skipped: email service is not configured.');
             } else {
-                if (validEmail(seller.email)) {
+                if (seller && validEmail(seller.email)) {
                     try {
                         await mailer.sendMail({
                             from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: seller.email,
@@ -137,13 +138,13 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                         console.error('Instant sale seller notification failed:', sellerEmailError.message);
                     }
                 } else {
-                    console.error('Instant sale seller notification skipped: seller email is unavailable.');
+                    console.error('Instant sale seller notification skipped: seller record or email is unavailable.');
                 }
                 if (validEmail(ADMIN_EMAIL)) {
                     try {
                         await mailer.sendMail({
                             from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: ADMIN_EMAIL,
-                            subject: 'Instant Sale - ' + instantId + ' via ' + seller.seller_code,
+                            subject: 'Instant Sale - ' + instantId + ' via ' + (seller?.seller_code || order.referrer_code || 'unknown seller'),
                             text: 'Verified instant sale.\n' + details + '\nSeller: ' + seller.name + ' (' + (seller.email || 'No seller email') + ')',
                             html: '<h2>Verified Instant Sale</h2><p>' + escapeHtml(details).replace(/\n/g, '<br>') + '</p><p>Seller: ' + escapeHtml(seller.name) + ' (' + escapeHtml(seller.email || 'No seller email') + ')</p>'
                         });
