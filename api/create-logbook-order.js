@@ -50,7 +50,18 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         }
         const { data: books, error: booksError } = await db.from('logbooks')
             .select('code,name,price').in('code', distinctCodes);
-        if (booksError || !books || books.length !== distinctCodes.length) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
+        if (booksError) {
+            console.error('Logbook catalogue validation failed:', booksError.message);
+            return res.status(503).json({ error: 'We could not verify the logbook catalogue. Please refresh and try again.' });
+        }
+        const availableCodes = new Set((books || []).map(book => String(book.code).trim().toUpperCase()));
+        const unavailableCodes = distinctCodes.filter(code => !availableCodes.has(code.trim().toUpperCase()));
+        if (unavailableCodes.length) {
+            return res.status(400).json({
+                error: 'These selected logbooks are not currently available: ' + unavailableCodes.join(', ') + '. Refresh the shop and update your cart.',
+                unavailable_codes: unavailableCodes
+            });
+        }
         const orderedItems = requestedItems.map(item => ({ book: books.find(book => book.code === item.code), quantity: item.quantity }));
         if (orderedItems.some(item => !item.book || !Number.isFinite(Number(item.book.price)))) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
         const expandedBooks = orderedItems.flatMap(item => Array(item.quantity).fill(item.book));
