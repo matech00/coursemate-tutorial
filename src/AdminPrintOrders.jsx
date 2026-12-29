@@ -66,44 +66,30 @@ export default function AdminPrintOrders() {
   if(err) notify(err.message,"error"); else {notify(success,"success");await loadAll();}
   setBusy(false);
  };
- const doPrint=async(order,sendEmail)=>{
-  setBusy(true);
-  const printWindow=window.open("about:blank","_blank");
-  try {
-   if(!printWindow) throw new Error("The browser blocked the print window. Allow pop-ups and try again.");
-   const parts=codesOf(order);
-   if(!parts.length) throw new Error("No logbook course code was found for this order.");
-   const combinedPdf=await PDFLib.PDFDocument.create();
-   const nameEntries=String(order.logbook_name||"").split("|").map(value=>value.trim());
-   for(const code of parts){
-    const matchingName=nameEntries.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
-    const logbookName=matchingName?matchingName.slice(code.length+3).trim():(parts.length===1?order.logbook_name:code);
-    const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
-    try{
-     const response=await fetch(sourceUrl);
-     if(!response.ok) throw new Error("Could not generate the PDF for "+code+".");
-     const sourceBytes=await response.arrayBuffer();
-     const sourcePdf=await PDFLib.PDFDocument.load(sourceBytes);
-     const pages=await combinedPdf.copyPages(sourcePdf,sourcePdf.getPageIndices());
-     pages.forEach(page=>combinedPdf.addPage(page));
-    }finally{URL.revokeObjectURL(sourceUrl);}
-   }
-   if(combinedPdf.getPageCount()<parts.length) throw new Error("The PDF is incomplete. Expected "+parts.length+" logbook copies but generated "+combinedPdf.getPageCount()+" pages. Nothing was sent to the printer.");
-   const combinedBytes=await combinedPdf.save();
-   const combinedUrl=URL.createObjectURL(new Blob([combinedBytes],{type:"application/pdf"}));
-   printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);
-   printWindow.location.href=combinedUrl;
-   setTimeout(()=>URL.revokeObjectURL(combinedUrl),60000);
-   if(sendEmail){
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session?.access_token) throw new Error("Administrator session expired.");
-    const response=await fetch("/api/send-email",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({type:"ready_for_pickup",order_number:order.order_number,pickup_location:"NOUN Ikorodu Study Centre"})});
-    if(!response.ok) throw new Error("PDF opened, but pickup email could not be sent.");
-   }
-   if(sendEmail) await updateStatus(order,{status:"ready",printed_by:adminEmail,printed_at:new Date().toISOString(),print_count:(order.print_count||0)+1},"Order marked ready. Pickup email request completed.");
-   else notify("Combined reprint opened.","success");
+ const doPrint=async(order,code,copyNumber=1)=>{
+  setBusy(true);const printWindow=window.open("about:blank","_blank");
+  try{
+   if(!printWindow)throw new Error("The browser blocked the print window. Allow pop-ups and try again.");
+   const names=String(order.logbook_name||"").split("|").map(value=>value.trim());
+   const match=names.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
+   const logbookName=match?match.slice(code.length+3).trim():(codesOf(order).length===1?order.logbook_name:code);
+   const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
+   try{const response=await fetch(sourceUrl);if(!response.ok)throw new Error("Could not generate the PDF for "+code+".");
+    const bytes=await response.arrayBuffer();const pdf=await PDFLib.PDFDocument.load(bytes);
+    if(pdf.getPageCount()<1)throw new Error("The PDF for "+code+" is empty.");
+    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);printWindow.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);
+    notify("Print job opened: "+code+(copyNumber>1?" (copy "+copyNumber+")":""),"success");
+   }finally{URL.revokeObjectURL(sourceUrl);}
   }catch(err){if(printWindow&&!printWindow.closed)printWindow.close();notify(err.message||"Printing failed.","error");}
   finally{setBusy(false);}
+ };
+ const notifyReady=async order=>{
+  setBusy(true);try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Administrator session expired.");
+   const response=await fetch("/api/send-email",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({type:"ready_for_pickup",order_number:order.order_number,pickup_location:"NOUN Ikorodu Study Centre"})});
+   if(!response.ok)throw new Error("Pickup email could not be sent. The order has not been marked ready.");
+   await updateStatus(order,{status:"ready",printed_by:adminEmail,printed_at:new Date().toISOString(),print_count:(order.print_count||0)+1},"Order marked ready. Pickup email sent.");
+  }catch(err){notify(err.message||"Could not notify the student.","error");}finally{setBusy(false);}
  };
  const doDelete=async()=>{
   if(!confirm?.order||deleteText.trim().toUpperCase()!=="DELETE")return;
@@ -119,12 +105,11 @@ export default function AdminPrintOrders() {
  const action=(order)=>setConfirm({order,title:"Confirm action",message:"Continue with this order?"});
  const deleteButton=(order)=>!isSuperAdmin?null:<button className="btn btn-danger btn-sm" disabled={busy} onClick={()=>{setDeleteText("");setConfirm({order,delete:true,title:"Delete order",message:"Type DELETE to permanently remove this order."});}}>Delete</button>;
  const renderRows=()=>visible.length===0?<div className="empty-state">No orders found.</div>:<div className="table-wrap"><table><thead><tr>{(tab==="instant"?["Instant ID","Buyer","Logbook","Seller","Amount","Status","Action"]:tab==="completed"?["Order","Student","Logbook","Printed by","Status","Action"]:["Order","Student","Logbook","Level / Group","Date","Action"]).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(o=><tr key={o.order_number}>
-  <td data-label="Order"><strong>{o.order_number}</strong></td>
-  <td data-label="Student"><strong>{o.student_name||"—"}</strong><small>{tab==="instant"?(o.email||""):(o.matric_number||"")}</small></td>
-  <td data-label="Logbook"><div className="logbook-cell">{groupedCodesOf(o).map(item=><span className="logbook-code" key={item.code}>{item.code}{item.quantity>1?` × ${item.quantity}`:""}</span>)}</div></td>
+  <td data-label="Order"><strong>{o.order_number}</strong></td><td data-label="Student"><strong>{o.student_name||"—"}</strong><small>{tab==="instant"?(o.email||""):(o.matric_number||"")}</small></td>
+  <td data-label="Logbook"><div className="logbook-cell">{groupedCodesOf(o).map(item=><span className="logbook-code" key={item.code}>{item.code}{item.quantity>1?" × "+item.quantity:""}</span>)}</div></td>
   {tab==="instant"?<><td data-label="Seller">{o.referrer_code||"—"}</td><td data-label="Amount">{money(o.amount)}</td><td data-label="Status">{o.status==="collected"?"Collected":"Paid"}</td><td><div className="actions">{o.status==="paid_instant"&&<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,instantCollect:true,title:"Mark as collected",message:"Confirm the buyer has received the logbook?"})}>Mark Collected</button>}{deleteButton(o)}</div></td></>:
-  tab==="completed"?<><td data-label="Printed by">{o.printed_by||"—"}</td><td data-label="Status">{o.status==="ready"?"Awaiting pickup":"Picked up"}</td><td><div className="actions">{o.status==="ready"&&<button className="btn btn-success btn-sm" onClick={()=>{setPickup(o);setMatric("");}}>Confirm Pickup</button>}{o.status==="picked_up"&&<button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>doPrint(o,false)}>Re-print</button>}{deleteButton(o)}</div></td></>:
-  <><td data-label="Level / Group">{o.level||"—"} / {o.student_group||"—"}</td><td data-label="Date">{fmtDate(o.order_date)}</td><td><div className="actions">{tab==="new"&&<button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,start:true,title:"Start processing",message:"Move this order to Ready to Print?"})}>Start</button>}{tab==="processing"&&<button className="btn btn-warning btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,print:true,title:"Print and notify",message:"Generate the course PDF(s), mark the order ready, and send the pickup email?"})}>Print & Notify</button>}{deleteButton(o)}</div></td></>}
+  tab==="completed"?<><td data-label="Printed by">{o.printed_by||"—"}</td><td data-label="Status">{o.status==="ready"?"Awaiting pickup":"Picked up"}</td><td><div className="actions">{o.status==="ready"&&<button className="btn btn-success btn-sm" onClick={()=>{setPickup(o);setMatric("");}}>Confirm Pickup</button>}{groupedCodesOf(o).flatMap(item=>Array.from({length:item.quantity},(_,index)=><button key={item.code+"-"+index} className="btn btn-outline btn-sm" disabled={busy} onClick={()=>doPrint(o,item.code,index+1)}>Reprint {item.code}{item.quantity>1?" #"+(index+1):""}</button>))}{deleteButton(o)}</div></td></>:
+  <><td data-label="Level / Group">{o.level||"—"} / {o.student_group||"—"}</td><td data-label="Date">{fmtDate(o.order_date)}</td><td><div className="actions">{tab==="new"&&<button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,start:true,title:"Start processing",message:"Move this order to Ready to Print?"})}>Start</button>}{tab==="processing"&&<>{groupedCodesOf(o).flatMap(item=>Array.from({length:item.quantity},(_,index)=><button key={item.code+"-"+index} className="btn btn-warning btn-sm" disabled={busy} onClick={()=>doPrint(o,item.code,index+1)}>Print {item.code}{item.quantity>1?" #"+(index+1):""}</button>))}<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,print:true,title:"Mark order ready",message:"After printing each logbook separately, mark this order ready and send the pickup email?"})}>Mark Ready & Notify</button></>}{deleteButton(o)}</div></td></>}
  </tr>)}</tbody></table></div>;
  return <><style>{styles}{`
  .print-page{min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}.print-nav{display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;background:var(--card);border-bottom:1px solid var(--border)}.print-nav a{color:var(--primary);text-decoration:none;font-weight:700}.print-container{max-width:1200px;margin:auto;padding:2rem}.print-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.print-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.2rem 0}.print-tabs button{border:1px solid var(--border);background:var(--card);color:var(--text);padding:.7rem 1rem;border-radius:9px;cursor:pointer}.print-tabs button.active{background:var(--primary);color:white}.print-search{width:100%;max-width:420px;padding:.75rem;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)}.print-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;padding:1rem}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-size:.8rem}td small{display:block;color:var(--muted)}.logbook-cell,.actions{display:flex;gap:.35rem;flex-wrap:wrap}.logbook-code{background:var(--primary-light);color:var(--primary-dark);border-radius:5px;padding:.2rem .4rem;font-size:.8rem}.btn{border:0;border-radius:7px;padding:.5rem .7rem;cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}.btn-primary{background:var(--primary);color:white}.btn-success{background:#15803d;color:white}.btn-warning{background:#d97706;color:white}.btn-danger{background:#dc2626;color:white}.btn-outline{border:1px solid var(--border);background:transparent;color:var(--text)}.btn-sm{font-size:.8rem}.empty-state{padding:2rem;text-align:center;color:var(--muted)}.seller-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;margin:1rem 0}.seller-card{padding:.8rem;border:1px solid var(--border);border-radius:9px}.overlay{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:1rem;z-index:999}.dialog{background:var(--card);color:var(--text);width:min(480px,100%);padding:1.3rem;border-radius:12px}.dialog input{width:100%;padding:.7rem;margin:.5rem 0 1rem;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text)}.toast{position:fixed;right:1rem;top:1rem;z-index:1001;padding:.8rem 1rem;border-radius:8px;background:var(--card);box-shadow:0 4px 18px #0002;border:1px solid var(--border)}.toast.error{border-color:#dc2626}.toast.success{border-color:#15803d}@media(max-width:700px){.print-container{padding:1rem}.print-nav{padding:1rem}.print-card{padding:.5rem}th,td{padding:.55rem;font-size:.82rem}}`}</style>
@@ -137,7 +122,7 @@ export default function AdminPrintOrders() {
  <section className="print-card">{loading?<div className="empty-state">Loading orders…</div>:renderRows()}</section>
  </main></div>
  {toast&&<div className={"toast "+toast.type}>{toast.message}</div>}
- {confirm&&<div className="overlay"><div className="dialog"><h3>{confirm.title}</h3><p>{confirm.message}</p>{confirm.delete&&<><label>Type DELETE to confirm</label><input value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoFocus/></>}<div className="actions"><button className="btn btn-outline" onClick={()=>setConfirm(null)}>Cancel</button><button className="btn btn-primary" disabled={busy||(confirm.delete&&deleteText.trim().toUpperCase()!=="DELETE")} onClick={async()=>{const item=confirm;setConfirm(null);if(item.delete)return doDelete();if(item.start)return updateStatus(item.order,{status:"processing"},"Order moved to processing.");if(item.instantCollect)return updateStatus(item.order,{status:"collected",picked_up_at:new Date().toISOString(),picked_up_by:adminEmail},"Marked as collected.");if(item.print)return doPrint(item.order,true);}}>Confirm</button></div></div></div>}
+ {confirm&&<div className="overlay"><div className="dialog"><h3>{confirm.title}</h3><p>{confirm.message}</p>{confirm.delete&&<><label>Type DELETE to confirm</label><input value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoFocus/></>}<div className="actions"><button className="btn btn-outline" onClick={()=>setConfirm(null)}>Cancel</button><button className="btn btn-primary" disabled={busy||(confirm.delete&&deleteText.trim().toUpperCase()!=="DELETE")} onClick={async()=>{const item=confirm;setConfirm(null);if(item.delete)return doDelete();if(item.start)return updateStatus(item.order,{status:"processing"},"Order moved to processing.");if(item.instantCollect)return updateStatus(item.order,{status:"collected",picked_up_at:new Date().toISOString(),picked_up_by:adminEmail},"Marked as collected.");if(item.print)return notifyReady(item.order);}}>Confirm</button></div></div></div>}
  {pickup&&<div className="overlay"><div className="dialog"><h3>Confirm Pickup</h3><p>Verify the student before confirming collection.</p><p><strong>{pickup.student_name}</strong> · {pickup.order_number}</p><p>Expected matric: {pickup.matric_number}</p><label>Type matric number to verify</label><input value={matric} onChange={e=>setMatric(e.target.value)} autoFocus/><div className="actions"><button className="btn btn-outline" onClick={()=>setPickup(null)}>Cancel</button><button className="btn btn-success" disabled={busy||!matric.trim()} onClick={confirmPickup}>Confirm Pickup</button></div></div></div>}
  </>;
 }
