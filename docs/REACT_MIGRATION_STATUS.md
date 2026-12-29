@@ -1,29 +1,35 @@
-# React migration foundation status
+# CourseMate React migration status
 
 Branch: `react-migration`
+Last updated: 29 December 2026
 
-## Added
-- React 19 and React DOM dependencies.
-- React Router.
-- Vite development and production build scripts.
-- Separate `react.html` entry and `src/main.jsx` bootstrap.
-- Initial React application shell in `src/App.jsx`.
-- Existing shared stylesheet imported from `css/style.css`.
-- Isolated migration styles in `src/styles.css`.
+## Current migration state
 
-## Safety boundary
-- The existing root `index.html` has not been replaced.
-- Existing HTML pages, API routes, Supabase integration, payment flows, and production branch have not been migrated or modified as part of this foundation.
-- Do not deploy this foundation as the production site. It is not yet a complete replacement for the legacy multi-page application.
-- The npm lockfile was removed because it did not contain the new React/Vite dependencies. Run `npm install` and commit the regenerated `package-lock.json` before relying on reproducible CI installs.
+- React 19, React DOM, React Router and Vite are configured.
+- The original 34 application page URLs have React component mappings in `src/App.jsx`.
+- The additional `student/dashboard-legacy.html` backup now mounts React and maps to `StudentDashboard`.
+- The additional `test-pdf.html` page now mounts React and maps to `LandingPage`. Its previous content was a duplicate landing-page implementation; no PDF-specific logic was found in that file.
+- The HTML files remain as lightweight Vite multi-page entry shells for URL compatibility and document metadata. The actual application interfaces are rendered by React.
+- The root route and `/index.html` render `LandingPage`.
 
-## Next implementation work
-1. Regenerate and commit the npm lockfile in an environment with npm registry access.
-2. Build a legacy-page preservation strategy so all current public, student, admin, seller, and logbook routes remain available in preview.
-3. Migrate the existing landing page markup and behaviour into React without changing its visual design.
-4. Compare the old and React landing pages at desktop and mobile widths.
-5. Migrate authentication and dashboard routes only after their existing behaviour is mapped and tested.
-6. Deploy preview only; keep `main` and `coursemate-tutorial.vercel.app` unchanged until acceptance.
+## Scope boundary
 
-## Current limitation
-The React entry is an isolated foundation, not yet a complete migration. Legacy routes are not all available from the React entry, and visual parity has not yet been established.
+This phase is focused on converting page interfaces and their entry points to React while preserving existing URLs, screens, design and navigation. Security remediation, functionality changes and new product features are separate later phases.
+
+## Production safety
+
+- All migration changes remain on `react-migration`.
+- The `main` branch and `https://coursemate-tutorial.vercel.app/` remain untouched.
+- Do not merge to `main` or deploy the React version to production until the full migration is verified and the user explicitly approves.
+
+## Remaining migration work
+
+1. Confirm every HTML entry file is only a lightweight shell and mounts the React bootstrap.
+2. Compare the React components against the original application screens to identify any UI or navigation pieces that have not yet been represented.
+3. Complete desktop and mobile visual-parity checks.
+4. Complete browser route coverage and migration build checks.
+5. Only after page migration and parity are complete, move to the separately agreed security, functionality and new-feature phases.
+
+## Verification limitations
+
+Source-level route mappings do not prove browser rendering, responsive parity or full user-flow correctness. These require preview testing with appropriate accounts and safe test data. No production branch changes, real payments, real orders or outbound emails are part of this page-conversion phase.
