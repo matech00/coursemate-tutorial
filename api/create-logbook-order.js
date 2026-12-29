@@ -62,7 +62,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 unavailable_codes: unavailableCodes
             });
         }
-        const orderedItems = requestedItems.map(item => ({ book: books.find(book => book.code === item.code), quantity: item.quantity }));
+        const orderedItems = requestedItems.map(item => ({ book: books.find(book => String(book.code).trim().toUpperCase() === item.code.trim().toUpperCase()), quantity: item.quantity }));
         if (orderedItems.some(item => !item.book || !Number.isFinite(Number(item.book.price)))) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
         const expandedBooks = orderedItems.flatMap(item => Array(item.quantity).fill(item.book));
         const amount = orderedItems.reduce((sum, item) => sum + Number(item.book.price) * item.quantity, 0);
