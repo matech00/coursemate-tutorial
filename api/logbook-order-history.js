@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
                 identity: data.nonce,
                 includeIp: false,
                 limit: 1,
-                windowSeconds: 2147483647
+                windowSeconds: 86400
             })) return;
             const { data: orders, error } = await db.from('logbook_orders')
                 .select('order_number,student_name,matric_number,level,student_group,logbook_code,logbook_name,amount,status,order_date,referrer_code')
