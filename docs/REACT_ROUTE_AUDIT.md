@@ -87,7 +87,7 @@ Source-level inspection confirmed:
 
 ## Remaining route-level observations
 
-1. `react.html` is an additional Vite entry and resolves to the landing page through the normal root fallback. The app's unknown-route handling is explicit not-found UI.
+1. `react.html` is an additional Vite entry and now maps explicitly to `LandingPage`. Unknown routes receive explicit not-found UI.
 2. `test-pdf.html` now renders the React `LandingPage`; its previous duplicate HTML markup and inline scripts have been removed.
 3. `student/dashboard-legacy.html` now renders the React `StudentDashboard`; its previous legacy HTML, inline styles and scripts have been removed.
 4. The route and link review is source-level. It does not prove that every page renders or that every link works in a real browser session.
