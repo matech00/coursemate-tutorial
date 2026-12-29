@@ -4,18 +4,17 @@
 **Audited branch:** `react-migration`  
 **Reference branch:** `main`  
 **Reference commit:** `f35500c68bdf18313a7a0a068385644149ebd9d9`  
-**Audit date:** 27 December 2026
+**Audit date:** 29 December 2026
 
 ## Scope and result
 
 The original `main` branch contains 35 HTML files outside `node_modules`: 34 application pages and the standalone `test-pdf.html` utility page. All 34 application page paths remain present on `react-migration` and have an explicit React component mapping in `src/App.jsx`. No original application HTML route was found missing from the migration branch.
 
-The migration branch also contains:
-- `react.html`: an additional React/Vite entry page; it is not one of the original production routes.
-- `student/dashboard-legacy.html`: an additional legacy backup page; it is not one of the original `main` routes and still loads legacy scripts.
-- `test-pdf.html`: retained from `main`; it is a standalone legacy/test utility and has no React root or React entry script.
+The migration branch also contains `react.html`, an additional React/Vite entry page. The two remaining files that previously contained substantial legacy markup have now been converted to React entry shells:
+- `student/dashboard-legacy.html` now mounts `/src/main.jsx` and maps to the existing `StudentDashboard` component.
+- `test-pdf.html` now mounts `/src/main.jsx` and maps to the existing `LandingPage` component. Source inspection found no PDF-specific function in the old file; it was a duplicate landing-page implementation.
 
-The multi-page Vite configuration discovers HTML entry files recursively. Representative public, student, logbook, admin and seller shells were checked and confirmed to mount `/src/main.jsx`. The standalone PDF test and legacy dashboard backup intentionally do not mount React.
+The multi-page Vite configuration discovers HTML entry files recursively. The application HTML files act as lightweight document/metadata shells; the page interfaces are rendered by React components.
 
 ## Original application route map
 
@@ -88,16 +87,17 @@ Source-level inspection confirmed:
 
 ## Remaining route-level observations
 
-1. `src/App.jsx` currently returns `LandingPage` for any path that does not match a listed route. This includes unknown URLs and the additional `react.html` entry. That fallback can conceal a broken navigation destination by showing the homepage instead of a clear not-found result. It has not been changed in this parity pass.
-2. `test-pdf.html` is a standalone legacy utility page, not a React route. It remains in the repository and is not part of the 34-page application route map.
-3. `student/dashboard-legacy.html` is a separate legacy backup added on the migration branch. It is not an original production route and remains outside the React route map.
+1. `react.html` is an additional Vite entry and resolves to the landing page through the normal root fallback. The app's unknown-route handling is explicit not-found UI.
+2. `test-pdf.html` now renders the React `LandingPage`; its previous duplicate HTML markup and inline scripts have been removed.
+3. `student/dashboard-legacy.html` now renders the React `StudentDashboard`; its previous legacy HTML, inline styles and scripts have been removed.
 4. The route and link review is source-level. It does not prove that every page renders or that every link works in a real browser session.
 
 ## Verification status
 
 - Original application route inventory compared with both Git trees.
 - All 34 original application route paths explicitly mapped in `src/App.jsx`.
-- Representative React HTML shells checked for the root mount and `/src/main.jsx` entry.
+- Both additional legacy pages (`student/dashboard-legacy.html` and `test-pdf.html`) now route to existing React components.
+- All remaining page-specific HTML markup in those two files has been replaced with lightweight React entry shells.
 - Student, admin and logbook navigation destinations inspected in React source.
 - Print Queue navigation parity correction committed to `react-migration`.
 - No changes made to `main`, production deployment, Supabase schema/policies, accounts, orders, emails or payments.
