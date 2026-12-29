@@ -40,7 +40,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         else if (Array.isArray(body.logbook_items)) requestedItems = body.logbook_items.map(item => ({ code: clean(item?.code, 40), quantity: Number(item?.quantity) }));
         else if (Array.isArray(body.logbook_codes)) requestedItems = body.logbook_codes.map(code => ({ code: clean(code, 40), quantity: 1 }));
         else requestedItems = [];
-        const distinctCodes = requestedItems.map(item => item.code);
+        const distinctCodes = requestedItems.map(item => item.code.trim().toUpperCase());
         const totalQuantity = requestedItems.reduce((sum, item) => sum + item.quantity, 0);
         if (!requestedItems.length || requestedItems.length > 20 || distinctCodes.some(code => !code) ||
             new Set(distinctCodes).size !== distinctCodes.length ||
@@ -49,7 +49,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             return res.status(400).json({ error: 'Select logbooks with quantities totalling between 1 and 20 copies.' });
         }
         const { data: books, error: booksError } = await db.from('logbooks')
-            .select('code,name,price').in('code', distinctCodes);
+            .select('code,name,price');
         if (booksError) {
             console.error('Logbook catalogue validation failed:', booksError.message);
             return res.status(503).json({ error: 'We could not verify the logbook catalogue. Please refresh and try again.' });
@@ -62,7 +62,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 unavailable_codes: unavailableCodes
             });
         }
-        const orderedItems = requestedItems.map(item => ({ book: books.find(book => String(book.code).trim().toUpperCase() === item.code.trim().toUpperCase()), quantity: item.quantity }));
+        const catalogueByCode = new Map((books || []).map(book => [String(book.code).trim().toUpperCase(), book]));
+        const orderedItems = requestedItems.map(item => ({ book: catalogueByCode.get(item.code.trim().toUpperCase()), quantity: item.quantity }));
         if (orderedItems.some(item => !item.book || !Number.isFinite(Number(item.book.price)))) return res.status(400).json({ error: 'One or more selected logbooks are unavailable.' });
         const expandedBooks = orderedItems.flatMap(item => Array(item.quantity).fill(item.book));
         const amount = orderedItems.reduce((sum, item) => sum + Number(item.book.price) * item.quantity, 0);
