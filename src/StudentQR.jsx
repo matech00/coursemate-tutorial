@@ -16,9 +16,14 @@ export default function StudentQR(){
    try{
     const {data:{user},error:authError}=await supabase.auth.getUser();if(authError)throw authError;
     if(!user){window.location.href="/login.html";return;}
-    const {data,error:studentError}=await supabase.from("students").select("full_name,student_id,is_tutorial_student,payment_status").eq("user_id",user.id).maybeSingle();
+    const {data,error:studentError}=await supabase.from("students").select("full_name,student_id,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
     if(studentError)throw studentError;
     if(!data||data.is_tutorial_student!==true){window.location.href="/student/logbook/shop.html";return;}
+    if(!data.phone||!data.department||!data.program||!data.level){
+     const isGoogleUser=user.app_metadata?.provider==="google";
+     window.location.replace(isGoogleUser?"/complete-profile.html?source=tutorial":"/register.html?source=tutorial&resume=1");
+     return;
+    }
     if(!["paid","monthly_active"].includes(data.payment_status)){window.location.href="/payment.html";return;}
     if(active)setStudent(data);
    }catch(err){console.error("QR code load error:",err);if(active)setError(err.message==="Student profile not found."?err.message:"Failed to load QR code.");}
