@@ -40,9 +40,14 @@ export default function StudentAttendance(){
    try{
     const {data:{user},error:authError}=await supabase.auth.getUser();if(authError)throw authError;
     if(!user){window.location.href="/login.html";return;}
-    const {data:student,error:studentError}=await supabase.from("students").select("id,is_tutorial_student,payment_status").eq("user_id",user.id).maybeSingle();
+    const {data:student,error:studentError}=await supabase.from("students").select("id,is_tutorial_student,payment_status,phone,department,program,level").eq("user_id",user.id).maybeSingle();
     if(studentError)throw studentError;
     if(!student||student.is_tutorial_student!==true){window.location.href="/student/logbook/shop.html";return;}
+    if(!student.phone||!student.department||!student.program||!student.level){
+     const isGoogleUser=user.app_metadata?.provider==="google";
+     window.location.replace(isGoogleUser?"/complete-profile.html?source=tutorial":"/register.html?source=tutorial&resume=1");
+     return;
+    }
     if(!["paid","monthly_active"].includes(student.payment_status)){window.location.href="/payment.html";return;}
     const {data,error}=await supabase.from("attendance").select("session_date,check_in_time,status").eq("student_id",student.id).order("session_date",{ascending:false}).order("check_in_time",{ascending:false});
     if(error)throw error;if(active)setRecords(data||[]);
