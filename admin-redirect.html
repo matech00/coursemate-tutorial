@@ -19,27 +19,28 @@
                 }
 
                 // Check if they are an Admin
-                const { data: admin } = await window.supabaseClient
+                const { data: admin, error: adminError } = await window.supabaseClient
                     .from('admins')
                     .select('role')
                     .eq('user_id', user.id)
                     .maybeSingle();
 
+                if (adminError) throw new Error('Could not verify administrator access: ' + adminError.message);
+
                 if (admin) {
-                    if (admin.role === 'super_admin') {
-                        window.location.href = 'admin/super-settings.html';
-                    } else {
-                        window.location.href = 'admin/dashboard.html';
-                    }
+                    localStorage.setItem('adminEmail', user.email || '');
+                    localStorage.setItem('adminRole', admin.role || 'admin');
+                    window.location.replace('admin/dashboard.html');
                     return;
                 }
 
                 // If not an admin, check if they are a Student
-                const { data: student } = await window.supabaseClient
+                const { data: student, error: studentError } = await window.supabaseClient
                     .from('students')
                     .select('user_id')
                     .eq('user_id', user.id)
                     .maybeSingle();
+                if (studentError) throw new Error('Could not verify student account: ' + studentError.message);
 
                 if (student) {
                     window.location.href = 'student/dashboard.html';
