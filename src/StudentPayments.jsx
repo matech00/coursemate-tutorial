@@ -115,16 +115,16 @@ export default function StudentPayments() {
     const amount=plan==="full"?fees.full:fees.monthly;
     const reference="CMT-"+Date.now()+"-"+Math.floor(Math.random()*1000);
     try{
-      const handler=window.PaystackPop.setup({
-        key:PAYSTACK_PUBLIC_KEY,email:student.email,amount:amount*100,currency:"NGN",ref:reference,
+      const handler=new window.PaystackPop().newTransaction({
+        key:PAYSTACK_PUBLIC_KEY,email:student.email,amount:amount*100,currency:"NGN",reference:reference,
         metadata:{custom_fields:[
           {display_name:"Plan",variable_name:"plan",value:plan},
           {display_name:"User ID",variable_name:"user_id",value:student.userId}
         ]},
-        callback:response=>verifyPaymentBackend(plan,response.reference),
-        onClose:()=>{setPaying(false);setNotice("Payment cancelled.");}
+        onSuccess:response=>verifyPaymentBackend(plan,response.reference),
+        onCancel:()=>{setPaying(false);setNotice("Payment cancelled.");}
       });
-      handler.openIframe();
+      
     }catch(error){
       setPaying(false);
       setNotice(error.message||"Unable to start payment. Please try again.");
