@@ -64,6 +64,12 @@
           return;
         }
         const result=await response.json();
+        if(response.status===402){
+          sessionStorage.removeItem("pendingLogbookPayment");
+          sessionStorage.removeItem("pendingInstantPayment");
+          fail("Paystack reports that this payment was not completed. No order has been marked as paid. Return to checkout and choose Continue Payment if you want to try again.");
+          return;
+        }
         if(!response.ok||!result.success)throw new Error(result.error||"The payment could not be verified.");
         if(type==="normal"){
           const order=active.order;
