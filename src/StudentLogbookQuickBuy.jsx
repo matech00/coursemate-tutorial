@@ -14,14 +14,61 @@ export default function StudentLogbookQuickBuy(){
   const [busy,setBusy]=useState(false);
   const [toast,setToast]=useState(null);
   const [pending,setPending]=useState(()=>{try{return JSON.parse(sessionStorage.getItem("pendingInstantPayment")||"null");}catch{return null;}});
+  const [prepared,setPrepared]=useState(null);
   const [loadError,setLoadError]=useState("");
   useEffect(()=>{if(!book||!book.code||!book.name||!Number.isFinite(Number(book.price))){setToast({message:"No logbook selected. Redirecting...",type:"warning"});const t=window.setTimeout(()=>window.location.href="shop.html",1500);return()=>window.clearTimeout(t);}},[book]);
   useEffect(()=>{let active=true;fetch(window.location.origin+"/api/create-logbook-order",{method:"GET"}).then(async response=>{const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Seller service is unavailable.");return Array.isArray(result.sellers)?result.sellers:[];}).then(data=>{if(active)setSellers(data);}).catch(error=>{console.error("Load sellers error:",error);if(active){setLoadError("Failed to load sellers. Please refresh.");setToast({message:"Failed to load sellers. Please refresh.",type:"error"});}});return()=>{active=false;};},[]);
   useEffect(()=>{if(!toast)return;const t=window.setTimeout(()=>setToast(null),5000);return()=>window.clearTimeout(t);},[toast]);
   const complete=order=>{sessionStorage.removeItem("pendingInstantPayment");sessionStorage.setItem("lastInstantOrder",JSON.stringify(makeReceipt(order,pending?.sellerName||sellers.find(s=>s.seller_code===sellerCode)?.name||"",pending?.sellerCode||sellerCode)));window.location.href="receipt.html";};
   const retry=async()=>{if(!pending)return;setBusy(true);try{const response=await fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"instant_sale",instant_id:pending.order.order_number,reference:pending.reference})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Payment confirmation is pending.");sessionStorage.removeItem("pendingInstantPayment");sessionStorage.setItem("lastInstantOrder",JSON.stringify(makeReceipt(pending.order,pending.sellerName,pending.sellerCode)));window.location.href="receipt.html";}catch(error){console.error("Instant payment retry failed:",error);setToast({message:"Confirmation is still pending. Do not pay again. Use Retry Confirmation.",type:"error"});}finally{setBusy(false);}};
-  const submit=async event=>{event.preventDefault();if(pending){await retry();return;}if(!book)return;const paystackKey=import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;if(typeof paystackKey!=="string"||!/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)){setToast({message:"Payment service is not configured. Please contact support.",type:"error"});return;}if(!PaystackPop){setToast({message:"Payment service did not load. Please refresh and try again.",type:"error"});return;}const name=fullName.trim(),mail=email.trim(),seller=sellers.find(s=>s.seller_code===sellerCode);if(!name||!mail||!sellerCode){setToast({message:"Please fill in all fields.",type:"error"});return;}if(!seller){setToast({message:"Invalid seller. Please refresh.",type:"error"});return;}setBusy(true);try{const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"instant",student_name:name,email:mail,logbook_code:book.code,seller_code:sellerCode})});const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Could not create order.");const order=payload.order;if(!PaystackPop)throw new Error("Payment service did not load. Please refresh.");const reference="INST-"+Date.now()+"-"+Math.floor(Math.random()*1000000);const paystack = new PaystackPop();
-      paystack.newTransaction({key:paystackKey,email:order.email,amount:Number(order.amount)*100,currency:"NGN",reference:reference,metadata:{custom_fields:[{display_name:"Instant ID",variable_name:"instant_id",value:order.order_number},{display_name:"Seller",variable_name:"seller_code",value:order.referrer_code}]},onSuccess:function(payment){(async()=>{try{const emailResponse=await fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"instant_sale",instant_id:order.order_number,reference:payment.reference})});const result=await emailResponse.json();if(!emailResponse.ok)throw new Error(result.error||"Payment verification failed.");sessionStorage.setItem("lastInstantOrder",JSON.stringify(makeReceipt(order,seller.name,seller.seller_code)));window.location.href="receipt.html";}catch(error){console.error("Payment verification error:",error);const saved={order,reference:payment.reference,sellerName:seller.name,sellerCode:seller.seller_code};sessionStorage.setItem("pendingInstantPayment",JSON.stringify(saved));setPending(saved);setToast({message:"Payment was received, but confirmation is still pending. Do not pay again; use Retry Confirmation." ,type:"error"});}finally{setBusy(false);}})();},onCancel:function(){setBusy(false);setToast({message:"Payment cancelled.",type:"warning"});},onError:function(error){console.error("Paystack checkout error:",error);setBusy(false);setToast({message:error?.message||"Paystack could not open the payment window. Please try again.",type:"error"});}});}catch(error){console.error("Order creation error:",error);setToast({message:"Failed to create order: "+(error.message||"Unknown"),type:"error"});setBusy(false);}};
+  const startPayment=preparedOrder=>{
+    const paystackKey=import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if(!PaystackPop||typeof PaystackPop!=="function"){setToast({message:"Paystack could not load. Refresh the page and try again.",type:"error"});return;}
+    if(typeof paystackKey!=="string"||!/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)){setToast({message:"Payment service is not configured. Please contact support.",type:"error"});return;}
+    const {order,sellerName,sellerCode}=preparedOrder;
+    const reference="INST-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
+    setBusy(true);setToast(null);
+    try{
+      const paystack=new PaystackPop();
+      paystack.newTransaction({key:paystackKey,email:order.email,amount:Number(order.amount)*100,currency:"NGN",reference,
+        metadata:{custom_fields:[{display_name:"Instant ID",variable_name:"instant_id",value:order.order_number},{display_name:"Seller",variable_name:"seller_code",value:order.referrer_code}]},
+        onSuccess:function(payment){(async()=>{
+          try{
+            const emailResponse=await fetch(window.location.origin+"/api/send-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"instant_sale",instant_id:order.order_number,reference:payment.reference})});
+            const result=await emailResponse.json();if(!emailResponse.ok)throw new Error(result.error||"Payment verification failed.");
+            sessionStorage.setItem("lastInstantOrder",JSON.stringify(makeReceipt(order,sellerName,sellerCode)));window.location.href="receipt.html";
+          }catch(error){
+            console.error("Payment verification error:",error);
+            const saved={order,reference:payment.reference,sellerName,sellerCode};
+            sessionStorage.setItem("pendingInstantPayment",JSON.stringify(saved));setPending(saved);
+            setToast({message:"Payment was received, but confirmation is still pending. Do not pay again; use Retry Confirmation.",type:"error"});
+          }finally{setBusy(false);}
+        })();},
+        onCancel:function(){setBusy(false);setToast({message:"Payment cancelled. Your order is saved; you can safely try opening Paystack again.",type:"warning"});},
+        onError:function(error){console.error("Paystack checkout error:",error);setBusy(false);setToast({message:error?.message||"Paystack could not open the payment window. Try again.",type:"error"});}
+      });
+    }catch(error){console.error("Paystack initialization error:",error);setBusy(false);setToast({message:error?.message||"Unable to open Paystack. Please try again.",type:"error"});}
+  };
+  const submit=async event=>{
+    event.preventDefault();
+    if(pending){await retry();return;}
+    if(prepared){startPayment(prepared);return;}
+    if(!book)return;
+    const paystackKey=import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if(!PaystackPop||typeof PaystackPop!=="function"){setToast({message:"Paystack could not load. Refresh the page and try again.",type:"error"});return;}
+    if(typeof paystackKey!=="string"||!/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)){setToast({message:"Payment service is not configured. Please contact support.",type:"error"});return;}
+    const name=fullName.trim(),mail=email.trim(),seller=sellers.find(s=>s.seller_code===sellerCode);
+    if(!name||!mail||!sellerCode){setToast({message:"Please fill in all fields.",type:"error"});return;}
+    if(!seller){setToast({message:"Invalid seller. Please refresh.",type:"error"});return;}
+    setBusy(true);setToast(null);
+    try{
+      const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"instant",student_name:name,email:mail,logbook_code:book.code,seller_code:sellerCode})});
+      const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Could not create order.");
+      setPrepared({order:payload.order,sellerName:seller.name,sellerCode:seller.seller_code});
+      setToast({message:"Your order is ready. Select Continue to Paystack to open the secure payment window.",type:"success"});
+    }catch(error){console.error("Order creation error:",error);setToast({message:"Failed to prepare order: "+(error.message||"Unknown error"),type:"error"});}
+    finally{setBusy(false);}
+  };
   return <div className="logbook-quick-buy"><style>{PAGE_STYLES}</style>
     <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links"><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-arrow-left"/> Back to Shop</a></div></nav>
     {toast&&<div className="toast-container"><div className={"toast "+toast.type}><i className="fas fa-info-circle"/><span style={{flex:1}}>{toast.message}</span><button type="button" className="toast-close" aria-label="Close notification" onClick={()=>setToast(null)}>×</button></div></div>}
@@ -30,10 +77,10 @@ export default function StudentLogbookQuickBuy(){
       <div className="summary"><div><div className="label">Logbook</div><div className="value">{book?book.code+" - "+book.name:"Loading..."}</div></div><div><div className="label">Amount</div><div className="value">{money(book?.price)}</div></div></div>
       {loadError&&<p role="alert" style={{color:"#dc2626"}}>{loadError}</p>}
       {pending&&<p role="status" style={{color:"#92400e"}}>Payment confirmation is pending. Do not pay again; retry confirmation below.</p>}
-      <form onSubmit={submit}><div className="form-group"><label htmlFor="fullName">Full Name <span style={{color:"#dc2626"}}>*</span></label><input id="fullName" type="text" placeholder="Enter your full name" required value={fullName} onChange={e=>setFullName(e.target.value)} disabled={Boolean(pending)}/></div>
+      <form onSubmit={submit}><div className="form-group"><label htmlFor="fullName">Full Name <span style={{color:"#dc2626"}}>*</span></label><input id="fullName" type="text" placeholder="Enter your full name" required value={fullName} onChange={e=>setFullName(e.target.value)} disabled={Boolean(pending||prepared)}/></div>
       <div className="form-group"><label htmlFor="email">Email Address <span style={{color:"#dc2626"}}>*</span></label><input id="email" type="email" placeholder="you@example.com" required value={email} onChange={e=>setEmail(e.target.value)} disabled={Boolean(pending)}/><small>Used for your payment receipt. Not for marketing.</small></div>
       <div className="form-group"><label htmlFor="seller">Who sold you this? <span style={{color:"#dc2626"}}>*</span></label><select id="seller" required value={sellerCode} onChange={e=>setSellerCode(e.target.value)} disabled={Boolean(pending)}><option value="">-- Select Seller --</option>{sellers.map(s=><option key={s.seller_code} value={s.seller_code}>{s.name} ({s.seller_code})</option>)}</select><small>Required. Ask the seller for their code if you don't know.</small></div>
-      <button type="submit" id="payBtn" className="btn btn-primary" style={{marginTop:"1rem"}} disabled={busy||!book||(!sellers.length&&!pending)}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Processing..."}</>:<><i className="fas fa-lock"/> {pending?"Retry Confirmation":"Pay Now"}</>}</button></form>
+      <button type="submit" id="payBtn" className="btn btn-primary" style={{marginTop:"1rem"}} disabled={busy||!book||(!sellers.length&&!pending)}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Preparing order..."}</>:<><i className="fas fa-lock"/> {pending?"Retry Confirmation":prepared?"Continue to Paystack":"Continue to Payment"}</>}</button></form>
     </div></div>
   </div>;
 }
