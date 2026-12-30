@@ -43,6 +43,11 @@
           fail("We could not match this payment with the current checkout session. Please return to checkout and contact support before attempting another payment.");
           return;
         }
+        if(type==="normal"){
+          sessionStorage.setItem("pendingLogbookPayment",JSON.stringify({order:active.order,reference,itemsCount:active.itemsCount||1}));
+        }else if(type==="instant"){
+          sessionStorage.setItem("pendingInstantPayment",JSON.stringify({order:active.order,reference,sellerName:active.sellerName||"",sellerCode:active.sellerCode||""}));
+        }
         let response;
         if(type==="normal"){
           response=await fetch("/api/verify-logbook-payment",{
@@ -70,6 +75,7 @@
             deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""
           }));
           sessionStorage.removeItem("activeLogbookPayment");
+          sessionStorage.removeItem("pendingLogbookPayment");
           location.replace("confirmation.html");
         }else{
           const order=active.order;
@@ -81,6 +87,7 @@
             orderTime:new Date(order.order_date).toLocaleTimeString()
           }));
           sessionStorage.removeItem("activeLogbookPayment");
+          sessionStorage.removeItem("pendingInstantPayment");
           location.replace("receipt.html");
         }
       }catch(error){
