@@ -116,7 +116,60 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             console.error('Logbook order creation failed:', insertError?.message || 'No row returned');
             return res.status(500).json({ error: 'Could not create the order. Please try again.' });
         }
-        return res.status(201).json({ success: true, order: created });
+        const secret = process.env.PAYSTACK_SECRET_KEY;
+        if (!secret) {
+            await db.from('logbook_orders').delete().eq('order_number', orderNumber);
+            return res.status(500).json({ error: 'Payment service is not configured.' });
+        }
+
+        const customFields = type === 'instant'
+            ? [
+                { display_name: 'Instant ID', variable_name: 'instant_id', value: orderNumber },
+                { display_name: 'Seller', variable_name: 'seller_code', value: sellerCode }
+            ]
+            : [
+                { display_name: 'Order Number', variable_name: 'order_number', value: orderNumber },
+                { display_name: 'Items', variable_name: 'items', value: created.logbook_code }
+            ];
+
+        const callbackUrl = new URL('/student/logbook/payment-callback.html', req.headers.origin || 'https://coursemate-tutorial.vercel.app');
+        callbackUrl.searchParams.set('type', type);
+        callbackUrl.searchParams.set('order', orderNumber);
+
+        let paystackResponse;
+        try {
+            const initializeResponse = await fetch('https://api.paystack.co/transaction/initialize', {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + secret,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: created.email,
+                    amount: String(Number(created.amount) * 100),
+                    currency: 'NGN',
+                    reference: orderNumber,
+                    callback_url: callbackUrl.toString(),
+                    metadata: { custom_fields: customFields }
+                })
+            });
+            paystackResponse = await initializeResponse.json();
+            if (!initializeResponse.ok || !paystackResponse?.status || !paystackResponse?.data?.access_code) {
+                throw new Error(paystackResponse?.message || 'Paystack could not initialize this transaction.');
+            }
+        } catch (paymentError) {
+            console.error('Paystack transaction initialization failed:', paymentError.message);
+            const { error: deleteError } = await db.from('logbook_orders').delete().eq('order_number', orderNumber);
+            if (deleteError) console.error('Could not remove uninitialized order:', deleteError.message);
+            return res.status(502).json({ error: 'We could not start the payment. Please try again.' });
+        }
+
+        return res.status(201).json({
+            success: true,
+            order: created,
+            access_code: paystackResponse.data.access_code,
+            reference: paystackResponse.data.reference
+        });
     } catch (error) {
         console.error('Create logbook order failed:', error);
         return res.status(500).json({ error: 'Order creation failed.' });
