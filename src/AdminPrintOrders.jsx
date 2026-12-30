@@ -28,6 +28,7 @@ export default function AdminPrintOrders() {
  const [isSuperAdmin,setIsSuperAdmin]=useState(false);
  const [busy,setBusy]=useState(false);
  const [printBatch,setPrintBatch]=useState(null);
+ const [printIndex,setPrintIndex]=useState(0);
  const notify=(message,type="info")=>setToast({message,type,id:Date.now()});
  const loadAll=useCallback(async()=>{
   setError("");
@@ -82,7 +83,8 @@ export default function AdminPrintOrders() {
     items.push({id:index+"-"+code,code,logbookName,url:sourceUrl});
    }
    setPrintBatch({orderNumber:order.order_number,items});
-   notify("Prepared "+items.length+" separate logbook PDF(s). Open and print each one from the list.","success");
+   setPrintIndex(0);
+   notify("Prepared "+items.length+" separate logbook PDF(s). Use Print Next to open them one at a time.","success");
   }catch(err){
    items.forEach(item=>URL.revokeObjectURL(item.url));
    notify(err.message||"Could not prepare the logbooks for printing.","error");
@@ -91,10 +93,15 @@ export default function AdminPrintOrders() {
  const closePrintBatch=()=>{
   if(printBatch?.items)printBatch.items.forEach(item=>setTimeout(()=>URL.revokeObjectURL(item.url),300000));
   setPrintBatch(null);
+  setPrintIndex(0);
  };
- const openPrintFile=item=>{
-  const opened=window.open(item.url,"_blank");
-  if(!opened)notify("The browser blocked the PDF. Allow pop-ups for this site and open it again.","error");
+ const printNextFile=()=>{
+  if(!printBatch?.items?.length)return;
+  const item=printBatch.items[printIndex];
+  if(!item)return;
+  const opened=window.open(item.url,"coursemate-logbook-print");
+  if(!opened){notify("The browser blocked the print tab. Allow pop-ups for this site, then click Print Next again.","error");return;}
+  setPrintIndex(index=>Math.min(index+1,printBatch.items.length));
  };
  const notifyReady=async order=>{
   setBusy(true);try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Administrator session expired.");
@@ -135,7 +142,7 @@ export default function AdminPrintOrders() {
  </main></div>
  {toast&&<div className={"toast "+toast.type}>{toast.message}</div>}
  {confirm&&<div className="overlay"><div className="dialog"><h3>{confirm.title}</h3><p>{confirm.message}</p>{confirm.delete&&<><label>Type DELETE to confirm</label><input value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoFocus/></>}<div className="actions"><button className="btn btn-outline" onClick={()=>setConfirm(null)}>Cancel</button><button className="btn btn-primary" disabled={busy||(confirm.delete&&deleteText.trim().toUpperCase()!=="DELETE")} onClick={async()=>{const item=confirm;setConfirm(null);if(item.delete)return doDelete();if(item.start)return updateStatus(item.order,{status:"processing"},"Order moved to processing.");if(item.instantCollect)return updateStatus(item.order,{status:"collected",picked_up_at:new Date().toISOString(),picked_up_by:adminEmail},"Marked as collected.");if(item.print)return notifyReady(item.order);}}>Confirm</button></div></div></div>}
- {printBatch&&<div className="overlay"><div className="dialog" style={{width:"min(560px,100%)",maxHeight:"85vh",overflowY:"auto"}}><h3>Print order logbooks</h3><p><strong>{printBatch.orderNumber}</strong><br/>Each course is prepared as its own PDF. Open and print them separately.</p><div style={{display:"grid",gap:".65rem",margin:"1rem 0"}}>{printBatch.items.map((item,index)=><div key={item.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:".75rem",padding:".75rem",border:"1px solid var(--border)",borderRadius:"8px"}}><div><strong>{index+1}. {item.code}</strong><div style={{fontSize:".82rem",color:"var(--muted)"}}>{item.logbookName}</div></div><button className="btn btn-primary btn-sm" onClick={()=>openPrintFile(item)}>Open PDF / Print</button></div>)}</div><div className="actions"><button className="btn btn-outline" onClick={closePrintBatch}>Close</button></div></div></div>}
+ {printBatch&&<div className="overlay"><div className="dialog" style={{width:"min(560px,100%)",maxHeight:"85vh",overflowY:"auto"}}><h3>Print order logbooks</h3><p><strong>{printBatch.orderNumber}</strong><br/>Each course is prepared as its own PDF. Open and print them separately.</p><div style={{display:"grid",gap:".65rem",margin:"1rem 0"}}>{printBatch.items.map((item,index)=><div key={item.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:".75rem",padding:".75rem",border:"1px solid var(--border)",borderRadius:"8px"}}><div><strong>{index+1}. {item.code}</strong><div style={{fontSize:".82rem",color:"var(--muted)"}}>{item.logbookName}</div></div><span style={{fontSize:".8rem",color:index<printIndex?"#15803d":"var(--muted)"}}>{index<printIndex?"Opened":index===printIndex?"Next":"Waiting"}</span></div>)}</div><p style={{fontSize:".85rem",color:"var(--muted)"}}>Open the first PDF, print it, return to this window, then click Print Next for the following course.</p><div className="actions"><button className="btn btn-outline" onClick={closePrintBatch}>Close</button><button className="btn btn-primary" disabled={printIndex>=printBatch.items.length} onClick={printNextFile}>{printIndex===0?"Print First":printIndex>=printBatch.items.length?"All PDFs Opened":"Print Next ("+(printIndex+1)+"/"+printBatch.items.length+")"}</button></div></div></div>}
  {pickup&&<div className="overlay"><div className="dialog"><h3>Confirm Pickup</h3><p>Verify the student before confirming collection.</p><p><strong>{pickup.student_name}</strong> · {pickup.order_number}</p><p>Expected matric: {pickup.matric_number}</p><label>Type matric number to verify</label><input value={matric} onChange={e=>setMatric(e.target.value)} autoFocus/><div className="actions"><button className="btn btn-outline" onClick={()=>setPickup(null)}>Cancel</button><button className="btn btn-success" disabled={busy||!matric.trim()} onClick={confirmPickup}>Confirm Pickup</button></div></div></div>}
  </>;
 }
