@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
+import { useCourseMateAdminSession } from "./lib/useCourseMateAdminSession.js";
 
 const CART_KEY = "logbookCart";
 const readCart = () => { try { const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]"); return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.floor(Number(item.quantity)||1))})):[]; } catch { return []; } };
 const money = value => "₦" + Number(value||0).toLocaleString("en-NG");
 
 export default function StudentLogbookShop() {
+  const { isAdmin, adminRole, logout } = useCourseMateAdminSession();
   const [books,setBooks]=useState([]);
   const [cart,setCart]=useState(readCart);
   const [status,setStatus]=useState("loading");
@@ -16,9 +18,7 @@ export default function StudentLogbookShop() {
   const saveCart=next=>{localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
   const toggleCart=book=>{const code=String(book.code);if(cart.some(item=>String(item.code)===code)){saveCart(cart.filter(item=>String(item.code)!==code));setToast({message:(book.name||code)+" removed from cart",type:"warning"});}else{const count=cart.reduce((sum,item)=>sum+(Number(item.quantity)||1),0);if(count>=20){setToast({message:"You can order a maximum of 20 copies per order.",type:"warning"});return;}saveCart([...cart,{code,name:book.name||"",price:Number(book.price||0),quantity:1}]);setToast({message:(book.name||code)+" added to cart",type:"success"});}};
   const instantBuy=book=>{sessionStorage.setItem("selectedLogbook",JSON.stringify({code:book.code,name:book.name,price:Number(book.price||0)}));window.location.href="quick-buy.html";};
-  const isAdmin=Boolean(localStorage.getItem("adminEmail"));
   const isStudent=localStorage.getItem("isTutorialStudent")==="true";
-  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(key=>localStorage.removeItem(key));sessionStorage.clear();window.location.href="../../index.html";};
   return <div className="logbook-shop-page">
     <style>{String.raw`
         :root { --bg: #f9fafb; --card: #fff; --text: #111827; --border: #e5e7eb; --muted: #6b7280; --primary: #008751; --primary-light: #E8F5E9; --primary-dark: #006d3f; }
@@ -160,7 +160,7 @@ export default function StudentLogbookShop() {
         }
     `}</style>
     <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">
-      {isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cartCount?"":"hidden-badge"}`}>{cartCount}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cart.length?"":"hidden-badge"}`}>{cart.length}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
+      {isAdmin?<><a href={adminRole==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html"}><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cartCount?"":"hidden-badge"}`}>{cartCount}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html" className="cart-link"><i className="fas fa-shopping-cart"/> Cart <span className={`cart-badge ${cart.length?"":"hidden-badge"}`}>{cart.length}</span></a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
     </div></nav>
     {toast&&<div className="toast-container"><div className={`toast ${toast.type}`}><i className="fas fa-info-circle"/><span style={{flex:1}}>{toast.message}</span><button className="toast-close" onClick={()=>setToast(null)} aria-label="Close">×</button></div></div>}
     <div className="container"><div className="page-header"><h1>Practical Logbooks</h1><p>Add items to cart and checkout together, or buy instantly for pickup.</p></div>
