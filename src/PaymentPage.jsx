@@ -189,7 +189,7 @@ export default function PaymentPage() {
     setNotice("");
 
     try {
-      const handler = window.PaystackPop.setup({
+      const handler = new window.PaystackPop().newTransaction({
         key: paystackKey,
         email: user.email,
         amount: amount * 100,
@@ -201,14 +201,14 @@ export default function PaymentPage() {
             { display_name: "User ID", variable_name: "user_id", value: user.id }
           ]
         },
-        callback: response => verifyPaymentBackend(plan, response.reference),
-        onClose: () => {
+        onSuccess: response => verifyPaymentBackend(plan, response.reference),
+        onCancel: () => {
           setPaying(false);
           setNotice("Payment was cancelled.");
           setNoticeType("warning");
         }
       });
-      handler.openIframe();
+      
     } catch (error) {
       console.error("Payment initiation error:", error);
       setPaying(false);
