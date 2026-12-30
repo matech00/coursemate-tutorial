@@ -196,7 +196,7 @@ export default function PaymentPage() {
         email: user.email,
         amount: amount * 100,
         currency: "NGN",
-        ref: reference,
+        reference: reference,
         metadata: {
           custom_fields: [
             { display_name: "Plan", variable_name: "plan", value: plan },
@@ -208,6 +208,12 @@ export default function PaymentPage() {
           setPaying(false);
           setNotice("Payment was cancelled.");
           setNoticeType("warning");
+        },
+        onError: error => {
+          console.error("Paystack checkout error:", error);
+          setPaying(false);
+          setNotice(error?.message || "Paystack could not open the payment window. Please try again.");
+          setNoticeType("error");
         }
       });
       
