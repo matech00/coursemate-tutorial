@@ -104,8 +104,9 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             const verifyResponse = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(reference), { headers: { Authorization: 'Bearer ' + secret } });
             const verify = await verifyResponse.json();
             const tx = verify && verify.data;
-            if (!verifyResponse.ok || !verify.status || !tx || tx.status !== 'success' || tx.reference !== reference ||
-                tx.currency !== 'NGN' || Number(tx.amount) !== Number(order.amount) * 100 ||
+            if (!verifyResponse.ok || !verify.status || !tx) return res.status(502).json({ error: 'Paystack verification is temporarily unavailable. Please retry confirmation.' });
+            if (tx.status !== 'success') return res.status(402).json({ error: 'Payment was not completed. You can safely try again.' });
+            if (tx.reference !== reference || tx.currency !== 'NGN' || Number(tx.amount) !== Number(order.amount) * 100 ||
                 String(customField(tx.metadata, 'instant_id') || '') !== instantId ||
                 String(customField(tx.metadata, 'seller_code') || '') !== String(order.referrer_code || '') ||
                 !validEmail(order.email) || String(tx.customer?.email || '').toLowerCase() !== order.email.toLowerCase()) {
