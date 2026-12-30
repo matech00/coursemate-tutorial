@@ -141,6 +141,19 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 } else {
                     console.error('Instant sale seller notification skipped: seller record or email is unavailable.');
                 }
+                if (validEmail(order.email)) {
+                    try {
+                        await mailer.sendMail({
+                            from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                            subject: 'Payment Confirmed - ' + instantId,
+                            text: 'Hello ' + (order.student_name || 'Customer') + ', your payment for ' + order.logbook_code + ' has been confirmed. Order: ' + instantId + '.',
+                            html: '<h2>Payment Confirmed</h2><p>Hello ' + escapeHtml(order.student_name || 'Customer') + ', your payment has been confirmed.</p><p><b>Order:</b> ' + escapeHtml(instantId) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code) + ' - ' + escapeHtml(order.logbook_name) + '<br><b>Amount:</b> ₦' + Number(order.amount).toLocaleString('en-NG') + '</p>'
+                        });
+                        emailSent = true;
+                    } catch (buyerEmailError) {
+                        console.error('Instant sale buyer confirmation failed:', buyerEmailError.message);
+                    }
+                }
                 if (validEmail(ADMIN_EMAIL)) {
                     try {
                         await mailer.sendMail({
