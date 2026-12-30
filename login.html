@@ -165,29 +165,33 @@
                     // ============================================
                     // CHECK 1: Is this an ADMIN? (admin or super_admin)
                     // ============================================
-                    const { data: admin } = await window.supabaseClient
+                    const { data: admin, error: adminError } = await window.supabaseClient
                         .from('admins')
                         .select('role')
                         .eq('user_id', user.id)
                         .maybeSingle();
 
+                    // Do not classify the user as a student/seller when admin
+                    // verification failed. A failed role lookup is not "not an admin".
+                    if (adminError) throw new Error('Could not verify administrator access: ' + adminError.message);
+
                     if (admin) {
-                        localStorage.removeItem('isTutorialStudent');
-                        localStorage.removeItem('isSeller');
+                        ['studentEmail', 'studentName', 'isTutorialStudent', 'isSeller', 'sellerCode', 'sellerName', 'sellerEmail'].forEach(key => localStorage.removeItem(key));
                         localStorage.setItem('adminEmail', email);
                         localStorage.setItem('adminRole', admin.role || 'admin');
-                        window.location.href = 'admin/dashboard.html';
+                        window.location.replace('admin/dashboard.html');
                         return;
                     }
 
                     // ============================================
                     // CHECK 2: Is this a SELLER?
                     // ============================================
-                    const { data: seller } = await window.supabaseClient
+                    const { data: seller, error: sellerError } = await window.supabaseClient
                         .from('sellers')
                         .select('id, seller_code, name')
                         .eq('user_id', user.id)
                         .maybeSingle();
+                    if (sellerError) throw new Error('Could not verify seller access: ' + sellerError.message);
 
                     if (seller) {
                         localStorage.removeItem('isTutorialStudent');
@@ -203,11 +207,12 @@
                     // ============================================
                     // CHECK 3: Is this a STUDENT?
                     // ============================================
-                    const { data: student } = await window.supabaseClient
+                    const { data: student, error: studentError } = await window.supabaseClient
                         .from('students')
                         .select('user_id, is_tutorial_student, payment_status')
                         .eq('user_id', user.id)
                         .maybeSingle();
+                    if (studentError) throw new Error('Could not verify student access: ' + studentError.message);
 
                     if (student && student.is_tutorial_student === true) {
                         localStorage.setItem('isTutorialStudent', 'true');
