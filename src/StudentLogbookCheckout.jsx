@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import Paystack from "@paystack/inline-js";
+import { useCourseMateAdminSession } from "./lib/useCourseMateAdminSession.js";
 
 const CART_KEY="logbookCart";
 const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.floor(Number(item.quantity)||1))})):[];}catch{return[];}};
 const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
 
 export default function StudentLogbookCheckout(){
+  const { isAdmin, adminRole, logout } = useCourseMateAdminSession();
   const [items,setItems]=useState(readCart);
   const [form,setForm]=useState({studentName:"",matricNumber:"",email:"",phone:"",programme:"",level:"",group:"",department:"",studyCentre:""});
   const [busy,setBusy]=useState(false);
@@ -17,8 +19,8 @@ export default function StudentLogbookCheckout(){
   const total=items.reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.quantity)||1),0);
   const unitCount=items.reduce((sum,item)=>sum+(Number(item.quantity)||1),0);
   const isStudent=localStorage.getItem("isTutorialStudent")==="true";
-  const isAdmin=Boolean(localStorage.getItem("adminEmail"));
-  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
+
+
   const complete=order=>{sessionStorage.removeItem("pendingLogbookPayment");sessionStorage.removeItem("activeLogbookPayment");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending?.itemsCount||unitCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";};
   const retry=async()=>{if(!pending)return;setBusy(true);try{const response=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:pending.order.order_number,reference:pending.reference})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Confirmation is still pending.");complete(pending.order);}catch(error){console.error("Payment retry failed:",error);setToast({message:"Confirmation is still pending. Do not pay again. Keep your payment reference.",type:"error"});}finally{setBusy(false);}};
   const confirmPayment=async(payment)=>{
@@ -162,7 +164,7 @@ export default function StudentLogbookCheckout(){
             .checkout-card { padding: 1.25rem; }
         }
     `}</style>
-    <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="shop.html"><i className="fas fa-book"/> Shop</a></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a></>}{(isAdmin||isStudent)&&<button type="button" className="nav-action" onClick={logout}>Logout</button>}</div></nav>
+    <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{isAdmin?<><a href={adminRole==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html"}><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><a href="shop.html"><i className="fas fa-book"/> Shop</a></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="cart.html"><i className="fas fa-shopping-cart"/> Cart</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a></>}{(isAdmin||isStudent)&&<button type="button" className="nav-action" onClick={logout}>Logout</button>}</div></nav>
     {toast&&<div className="toast-container"><div className={"toast "+toast.type}><i className="fas fa-exclamation-circle"/><span style={{flex:1}}>{toast.message}</span><button type="button" className="toast-close" onClick={()=>setToast(null)}>×</button></div></div>}
     <div className="container"><div className="checkout-card"><div className="title"><i className="fas fa-credit-card" style={{color:"var(--primary)"}}/> Checkout</div>
       <div className="items-list"><div className="items-title">Your Items</div>{items.length? <>{items.map(item=><div className="checkout-item" key={item.code}><div className="info"><span className="code">{item.code} × {item.quantity||1}</span><span className="name">{item.name}</span></div><span className="price">{money(Number(item.price||0)*(Number(item.quantity)||1))}</span></div>)}<div className="total-row"><span className="label">Total ({unitCount} {unitCount===1?"copy":"copies"})</span><span className="value">{money(total)}</span></div></>:<p style={{color:"var(--muted)",fontSize:".9rem"}}>Your cart is empty.</p>}</div>
