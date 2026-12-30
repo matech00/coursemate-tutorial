@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import PaystackPop from "@paystack/inline-js";
+import { useEffect, useState } from "react";
+import Paystack from "@paystack/inline-js";
 
 const CART_KEY="logbookCart";
 const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.floor(Number(item.quantity)||1))})):[];}catch{return[];}};
@@ -11,8 +11,7 @@ export default function StudentLogbookCheckout(){
   const [busy,setBusy]=useState(false);
   const [toast,setToast]=useState(null);
   const [pending,setPending]=useState(()=>{try{return JSON.parse(sessionStorage.getItem("pendingLogbookPayment")||"null");}catch{return null;}});
-  const [prepared,setPrepared]=useState(null);
-  const preparationKeyRef=useRef("");
+  const [activePayment,setActivePayment]=useState(()=>{try{return JSON.parse(sessionStorage.getItem("activeLogbookPayment")||"null");}catch{return null;}});
   useEffect(()=>{if(!toast)return;const t=window.setTimeout(()=>setToast(null),5000);return()=>window.clearTimeout(t);},[toast]);
   const update=(key,value)=>setForm(old=>({...old,[key]:value}));
   const total=items.reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.quantity)||1),0);
@@ -20,59 +19,37 @@ export default function StudentLogbookCheckout(){
   const isStudent=localStorage.getItem("isTutorialStudent")==="true";
   const isAdmin=Boolean(localStorage.getItem("adminEmail"));
   const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
-  const complete=order=>{sessionStorage.removeItem("pendingLogbookPayment");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending?.itemsCount||unitCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";};
+  const complete=order=>{sessionStorage.removeItem("pendingLogbookPayment");sessionStorage.removeItem("activeLogbookPayment");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending?.itemsCount||unitCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";};
   const retry=async()=>{if(!pending)return;setBusy(true);try{const response=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:pending.order.order_number,reference:pending.reference})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Confirmation is still pending.");complete(pending.order);}catch(error){console.error("Payment retry failed:",error);setToast({message:"Confirmation is still pending. Do not pay again. Keep your payment reference.",type:"error"});}finally{setBusy(false);}};
-  const startPayment=preparedOrder=>{
-    const paystackKey=import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
-    if(!PaystackPop||typeof PaystackPop!=="function"){setToast({message:"Paystack could not load. Refresh the page and try again.",type:"error"});return;}
-    if(typeof paystackKey!=="string"||!/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)){setToast({message:"Payment service is not configured. Please contact support.",type:"error"});return;}
-    const order=preparedOrder.order;
-    const reference="LOG-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
-    setBusy(true);setToast(null);
+  const openPayment=accessCode=>{
     try{
-      const paystack=new PaystackPop();
-      paystack.newTransaction({key:paystackKey,email:order.email,amount:Number(order.amount)*100,currency:"NGN",reference,
-        metadata:{custom_fields:[{display_name:"Order Number",variable_name:"order_number",value:order.order_number},{display_name:"Items",variable_name:"items",value:order.logbook_code}]},
-        onSuccess:function(payment){(async()=>{
-          try{
-            const vr=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:order.order_number,reference:payment.reference})});
-            const verified=await vr.json();if(!vr.ok||!verified.success)throw new Error(verified.error||"Payment verification is pending.");
-            sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:preparedOrder.itemsCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));
-            localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";
-          }catch(error){
-            console.error("Payment confirmation error:",error);
-            const saved={order,reference:payment.reference,itemsCount:preparedOrder.itemsCount};
-            sessionStorage.setItem("pendingLogbookPayment",JSON.stringify(saved));setPending(saved);
-            setToast({message:"Payment was received but confirmation is still pending. Do not pay again; use Retry Confirmation.",type:"error"});
-          }finally{setBusy(false);}
-        })();},
-        onCancel:function(){setBusy(false);setToast({message:"Payment cancelled. Your order is saved; you can safely try opening Paystack again.",type:"warning"});},
-        onError:function(error){console.error("Paystack checkout error:",error);setBusy(false);setToast({message:error?.message||"Paystack could not open the payment window. Try again.",type:"error"});}
-      });
-    }catch(error){console.error("Paystack initialization error:",error);setBusy(false);setToast({message:error?.message||"Unable to open Paystack. Please try again.",type:"error"});}
+      const popup=new Paystack();
+      popup.resumeTransaction(accessCode);
+    }catch(error){
+      console.error("Paystack popup error:",error);
+      setToast({message:error?.message||"Unable to open Paystack. Please try again.",type:"error"});
+    }
   };
-  const submit=event=>{
+  const submit=async event=>{
     event.preventDefault();
     if(pending){retry();return;}
-    if(prepared){startPayment(prepared);return;}
-    setToast({message:"Your order is being prepared. The Pay button will be ready shortly.",type:"warning"});
-  };
-  useEffect(()=>{
-    if(pending||prepared||!items.length)return;
-    const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
-    if(!values.studentName||!/^NOU\\d{9}$/.test(values.matricNumber)||!values.email||!values.phone||!values.programme||!values.level)return;
-    const key=JSON.stringify({values,items:items.map(item=>({code:item.code,quantity:item.quantity||1}))});
-    if(preparationKeyRef.current===key)return;
-    preparationKeyRef.current=key;
-    let active=true;
+    if(busy)return;
+    if(activePayment?.access_code){openPayment(activePayment.access_code);return;}
     setBusy(true);setToast(null);
-    fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:values.studentName,matric_number:values.matricNumber,email:values.email,phone:values.phone,department:values.department,programme:values.programme,level:values.level,student_group:values.group,study_centre:values.studyCentre,logbook_items:items.map(item=>({code:item.code,quantity:item.quantity||1}))})})
-      .then(async response=>{const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Could not prepare your order.");return payload;})
-      .then(payload=>{if(active)setPrepared({order:payload.order,itemsCount:items.reduce((sum,item)=>sum+(Number(item.quantity)||1),0)});})
-      .catch(error=>{console.error("Order preparation error:",error);if(active){preparationKeyRef.current="";setToast({message:"Could not prepare your order: "+(error.message||"Please check your details and try again."),type:"error"});}})
-      .finally(()=>{if(active)setBusy(false);});
-    return()=>{active=false;};
-  },[form,items,pending,prepared]);
+    try{
+      const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
+      const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:values.studentName,matric_number:values.matricNumber,email:values.email,phone:values.phone,department:values.department,programme:values.programme,level:values.level,student_group:values.group,study_centre:values.studyCentre,logbook_items:items.map(item=>({code:item.code,quantity:item.quantity||1}))})});
+      const payload=await response.json();
+      if(!response.ok||!payload.order||!payload.access_code||!payload.reference)throw new Error(payload.error||"Could not initialize your payment.");
+      const payment={order:payload.order,access_code:payload.access_code,reference:payload.reference,itemsCount:unitCount};
+      sessionStorage.setItem("activeLogbookPayment",JSON.stringify(payment));
+      setActivePayment(payment);
+      openPayment(payload.access_code);
+    }catch(error){
+      console.error("Order/payment initialization failed:",error);
+      setToast({message:error.message||"Could not prepare your payment. Please try again.",type:"error"});
+    }finally{setBusy(false);}
+  };
   return <div className="logbook-checkout-page"><style>{String.raw`
         :root {
             --bg: #f9fafb; --card: #ffffff; --text: #111827;
@@ -178,8 +155,8 @@ export default function StudentLogbookCheckout(){
           ["group","Group (optional)","e.g., Group A","text",false],
           ["department","Department (optional)","e.g., Computer Science","text",false],
           ["studyCentre","Study Centre (optional)","e.g., Ikorodu Study Centre","text",false]
-        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||prepared||busy)}/></div>)}
-        <button type="submit" id="payBtn" className="btn btn-primary" disabled={busy||!items.length||(!pending&&!prepared)}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Preparing order..."}</>:<><i className="fas fa-credit-card"/> {pending?"Retry Confirmation":"Pay"}</>}</button>
+        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||activePayment||busy)}/></div>)}
+        <button type="submit" id="payBtn" className="btn btn-primary" disabled={busy||!items.length}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Preparing order..."}</>:<><i className="fas fa-credit-card"/> {pending?"Retry Confirmation":activePayment?"Continue Payment":"Pay"}</>}</button>
       </form>
       {busy&&<div style={{textAlign:"center",marginTop:"1rem"}}><div className="loader" style={{borderTopColor:"var(--primary)"}}/><p style={{color:"var(--muted)",marginTop:".5rem"}}>Processing payment...</p></div>}
     </div></div>
