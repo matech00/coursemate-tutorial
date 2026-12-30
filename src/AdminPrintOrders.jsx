@@ -98,7 +98,7 @@ export default function AdminPrintOrders() {
   if(!printBatch?.items?.length)return;
   const item=printBatch.items[printIndex];
   if(!item)return;
-  const opened=window.open(item.url,"_blank","noopener,noreferrer");
+  const opened=window.open(item.url,"_blank");
   if(!opened){notify("The browser blocked the print tab. Allow pop-ups for this site, then click Print Next again.","error");return;}
   setPrintIndex(index=>Math.min(index+1,printBatch.items.length));
  };
