@@ -37,13 +37,13 @@ export default function StudentLogbookCheckout(){
       const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:values.studentName,matric_number:values.matricNumber,email:values.email,phone:values.phone,department:values.department,programme:values.programme,level:values.level,student_group:values.group,study_centre:values.studyCentre,logbook_items:items.map(item=>({code:item.code,quantity:item.quantity||1}))})});
       const payload=await response.json();if(!response.ok||!payload.order)throw new Error(payload.error||"Could not create order.");
       const order=payload.order,reference="LOG-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
-      const handler=window.PaystackPop.setup({key:paystackKey,email:order.email,amount:Number(order.amount)*100,currency:"NGN",ref:reference,metadata:{custom_fields:[{display_name:"Order Number",variable_name:"order_number",value:order.order_number},{display_name:"Items",variable_name:"items",value:order.logbook_code}]},callback:function(payment){(async()=>{
+      const handler=new window.PaystackPop().newTransaction({key:paystackKey,email:order.email,amount:Number(order.amount)*100,currency:"NGN",reference:reference,metadata:{custom_fields:[{display_name:"Order Number",variable_name:"order_number",value:order.order_number},{display_name:"Items",variable_name:"items",value:order.logbook_code}]},onSuccess:function(payment){(async()=>{
         try{const vr=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:order.order_number,reference:payment.reference})});const verified=await vr.json();if(!vr.ok||!verified.success)throw new Error(verified.error||"Payment verification is pending.");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:unitCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";}
         catch(error){console.error("Payment confirmation error:",error);const saved={order,reference:payment.reference,itemsCount:unitCount};sessionStorage.setItem("pendingLogbookPayment",JSON.stringify(saved));setPending(saved);setToast({message:"Payment was received but confirmation is still pending. Do not pay again; use Retry Confirmation.",type:"error"});}
         finally{setBusy(false);}
         })();
-      },onClose:function(){setBusy(false);setToast({message:"Payment cancelled. Your pending order has not been paid.",type:"warning"});}});
-      handler.openIframe();
+      },onCancel:function(){setBusy(false);setToast({message:"Payment cancelled. Your pending order has not been paid.",type:"warning"});}});
+      
     }catch(error){console.error("Order creation error:",error);setToast({message:"Failed to create order: "+(error.message||"Unknown error"),type:"error"});setBusy(false);}
   };
   return <div className="logbook-checkout-page"><style>{String.raw`
