@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useCourseMateAdminSession } from "./lib/useCourseMateAdminSession.js";
 
 const STYLES = `
 :root{--bg:#f9fafb;--card:#fff;--text:#111827;--border:#e5e7eb;--muted:#6b7280;--primary:#008751;--primary-light:#E8F5E9;--primary-dark:#006d3f}
@@ -103,7 +104,8 @@ export default function StudentLogbookReceipt() {
     <style>{STYLES}</style>
     <nav className="receipt-navbar">
       <a href="../../index.html" className="brand">Course<span>Mate</span></a>
-      <div style={{display:"flex",gap:"1rem"}}>
+      <div style={{display:"flex",gap:"1rem",flexWrap:"wrap"}}>
+        {isAdmin&&<><a href={adminRole==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html"}><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a></>}
         <a href="../../index.html"><i className="fas fa-home"/> Home</a>
         <a href="shop.html"><i className="fas fa-book"/> Shop</a>
       </div>
