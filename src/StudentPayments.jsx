@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PaystackPop from "@paystack/inline-js";
 import { supabase } from "./lib/supabase.js";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "";
@@ -110,12 +111,12 @@ export default function StudentPayments() {
   function handlePayment(plan){
     if(!student){setNotice("Please reload the page and try again.");return;}
     if(!/^pk_(test|live)_[A-Za-z0-9]+$/.test(PAYSTACK_PUBLIC_KEY)){setNotice("Payment is temporarily unavailable. Please contact support.");return;}
-    if(!window.PaystackPop){setNotice("Payment service is still loading. Please try again.");return;}
+    if(!PaystackPop){setNotice("Payment service is still loading. Please try again.");return;}
     setPaying(true);
     const amount=plan==="full"?fees.full:fees.monthly;
     const reference="CMT-"+Date.now()+"-"+Math.floor(Math.random()*1000);
     try{
-      const paystack = new window.PaystackPop();
+      const paystack = new PaystackPop();
       paystack.newTransaction({
         key:PAYSTACK_PUBLIC_KEY,email:student.email,amount:amount*100,currency:"NGN",reference:reference,
         metadata:{custom_fields:[
