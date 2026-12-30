@@ -27,6 +27,7 @@ export default function AdminPrintOrders() {
  const [adminEmail,setAdminEmail]=useState("");
  const [isSuperAdmin,setIsSuperAdmin]=useState(false);
  const [busy,setBusy]=useState(false);
+ const [printBatch,setPrintBatch]=useState(null);
  const notify=(message,type="info")=>setToast({message,type,id:Date.now()});
  const loadAll=useCallback(async()=>{
   setError("");
@@ -67,35 +68,33 @@ export default function AdminPrintOrders() {
   setBusy(false);
  };
  const doPrintAll=async(order)=>{
-  setBusy(true);const printWindow=window.open("about:blank","_blank");
+  setBusy(true);
+  const items=[];
   try{
-   if(!printWindow)throw new Error("The browser blocked the print window. Allow pop-ups and try again.");
    const codes=codesOf(order);
    if(!codes.length)throw new Error("This order has no logbook codes to print.");
    const names=String(order.logbook_name||"").split("|").map(value=>value.trim());
-   const combined=await PDFLib.PDFDocument.create();
-   for(const code of codes){
+   for(let index=0;index<codes.length;index++){
+    const code=codes[index];
     const match=names.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
     const logbookName=match?match.slice(code.length+3).trim():(codes.length===1?order.logbook_name:code);
     const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
-    try{
-     const response=await fetch(sourceUrl);
-     if(!response.ok)throw new Error("Could not generate the PDF for "+code+".");
-     const sourcePdf=await PDFLib.PDFDocument.load(await response.arrayBuffer());
-     if(sourcePdf.getPageCount()<1)throw new Error("The PDF for "+code+" is empty.");
-     const pages=await combined.copyPages(sourcePdf,sourcePdf.getPageIndices());
-     pages.forEach(page=>combined.addPage(page));
-    }finally{URL.revokeObjectURL(sourceUrl);}
+    items.push({id:index+"-"+code,code,logbookName,url:sourceUrl});
    }
-   const bytes=await combined.save();
-   if(combined.getPageCount()!==codes.length)throw new Error("The combined print file is incomplete. Please try again.");
-   const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-   printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);
-   printWindow.location.href=url;
-   setTimeout(()=>URL.revokeObjectURL(url),60000);
-   notify("Complete order opened for printing: "+codes.length+" logbook(s).","success");
-  }catch(err){if(printWindow&&!printWindow.closed)printWindow.close();notify(err.message||"Printing failed.","error");}
-  finally{setBusy(false);}
+   setPrintBatch({orderNumber:order.order_number,items});
+   notify("Prepared "+items.length+" separate logbook PDF(s). Open and print each one from the list.","success");
+  }catch(err){
+   items.forEach(item=>URL.revokeObjectURL(item.url));
+   notify(err.message||"Could not prepare the logbooks for printing.","error");
+  }finally{setBusy(false);}
+ };
+ const closePrintBatch=()=>{
+  if(printBatch?.items)printBatch.items.forEach(item=>setTimeout(()=>URL.revokeObjectURL(item.url),300000));
+  setPrintBatch(null);
+ };
+ const openPrintFile=item=>{
+  const opened=window.open(item.url,"_blank");
+  if(!opened)notify("The browser blocked the PDF. Allow pop-ups for this site and open it again.","error");
  };
  const notifyReady=async order=>{
   setBusy(true);try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Administrator session expired.");
@@ -136,6 +135,7 @@ export default function AdminPrintOrders() {
  </main></div>
  {toast&&<div className={"toast "+toast.type}>{toast.message}</div>}
  {confirm&&<div className="overlay"><div className="dialog"><h3>{confirm.title}</h3><p>{confirm.message}</p>{confirm.delete&&<><label>Type DELETE to confirm</label><input value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoFocus/></>}<div className="actions"><button className="btn btn-outline" onClick={()=>setConfirm(null)}>Cancel</button><button className="btn btn-primary" disabled={busy||(confirm.delete&&deleteText.trim().toUpperCase()!=="DELETE")} onClick={async()=>{const item=confirm;setConfirm(null);if(item.delete)return doDelete();if(item.start)return updateStatus(item.order,{status:"processing"},"Order moved to processing.");if(item.instantCollect)return updateStatus(item.order,{status:"collected",picked_up_at:new Date().toISOString(),picked_up_by:adminEmail},"Marked as collected.");if(item.print)return notifyReady(item.order);}}>Confirm</button></div></div></div>}
+ {printBatch&&<div className="overlay"><div className="dialog" style={{width:"min(560px,100%)",maxHeight:"85vh",overflowY:"auto"}}><h3>Print order logbooks</h3><p><strong>{printBatch.orderNumber}</strong><br/>Each course is prepared as its own PDF. Open and print them separately.</p><div style={{display:"grid",gap:".65rem",margin:"1rem 0"}}>{printBatch.items.map((item,index)=><div key={item.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:".75rem",padding:".75rem",border:"1px solid var(--border)",borderRadius:"8px"}}><div><strong>{index+1}. {item.code}</strong><div style={{fontSize:".82rem",color:"var(--muted)"}}>{item.logbookName}</div></div><button className="btn btn-primary btn-sm" onClick={()=>openPrintFile(item)}>Open PDF / Print</button></div>)}</div><div className="actions"><button className="btn btn-outline" onClick={closePrintBatch}>Close</button></div></div></div>}
  {pickup&&<div className="overlay"><div className="dialog"><h3>Confirm Pickup</h3><p>Verify the student before confirming collection.</p><p><strong>{pickup.student_name}</strong> · {pickup.order_number}</p><p>Expected matric: {pickup.matric_number}</p><label>Type matric number to verify</label><input value={matric} onChange={e=>setMatric(e.target.value)} autoFocus/><div className="actions"><button className="btn btn-outline" onClick={()=>setPickup(null)}>Cancel</button><button className="btn btn-success" disabled={busy||!matric.trim()} onClick={confirmPickup}>Confirm Pickup</button></div></div></div>}
  </>;
 }
