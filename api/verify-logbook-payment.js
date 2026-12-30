@@ -48,8 +48,13 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         });
         const verification = await response.json();
         const transaction = verification && verification.data;
-        if (!response.ok || !verification.status || !transaction || transaction.status !== 'success' ||
-            transaction.reference !== reference || transaction.currency !== 'NGN' ||
+        if (!response.ok || !verification.status || !transaction) {
+            return res.status(502).json({ error: 'Paystack verification is temporarily unavailable. Please retry confirmation.' });
+        }
+        if (transaction.status !== 'success') {
+            return res.status(402).json({ error: 'Payment was not completed. You can safely try again.' });
+        }
+        if (transaction.reference !== reference || transaction.currency !== 'NGN' ||
             Number(transaction.amount) !== Number(order.amount) * 100 ||
             String(customField(transaction.metadata, 'order_number') || '') !== orderNumber ||
             !validEmail(order.email) ||
