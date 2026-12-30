@@ -74,7 +74,7 @@ if (req.method === 'OPTIONS') return res.status(204).end();
             const { data: order } = await supabase.from('logbook_orders')
                 .select('order_number,email,student_name,logbook_code,logbook_name,status')
                 .eq('order_number', orderNumber).maybeSingle();
-            if (!order || order.status !== 'ready' || !validEmail(order.email)) return res.status(404).json({ error: 'Ready order not found.' });
+            if (!order || !['processing', 'ready'].includes(order.status) || !validEmail(order.email)) return res.status(404).json({ error: 'Order is not in the print-ready workflow or has no valid buyer email.' });
             const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').slice(0, 200);
             await mailer.sendMail({
                 from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
