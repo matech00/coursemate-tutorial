@@ -32,8 +32,8 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         const studentName = clean(body.student_name, 120);
         const email = clean(body.email, 254).toLowerCase();
         if (!studentName || !validEmail(email)) return res.status(400).json({ error: 'Enter a valid name and email address.' });
-        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-ip', limit: 5, windowSeconds: 600 })) return;
-        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, includeIp: false, limit: 3, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-ip', limit: 30, windowSeconds: 600 })) return;
+        if (!await enforceRateLimit(req, res, { route: 'create-logbook-order-email', identity: email, includeIp: false, limit: 10, windowSeconds: 600 })) return;
 
         let requestedItems;
         if (type === 'instant') requestedItems = [{ code: clean(body.logbook_code, 40), quantity: 1 }];
