@@ -19,7 +19,7 @@ export default function AdminRedirect() {
           .from("admins").select("role").eq("user_id",user.id).maybeSingle();
         if (adminError) throw adminError;
         if (admin) {
-          window.location.replace(admin.role === "super_admin" ? "/admin/super-settings.html" : "/admin/dashboard.html");
+          window.location.replace("/admin/dashboard.html");
           return;
         }
 
