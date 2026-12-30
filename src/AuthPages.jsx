@@ -418,7 +418,7 @@ function GoogleSuccessPage() {
           ["studentEmail","studentName","isTutorialStudent","isSeller","sellerCode","sellerName","sellerEmail"].forEach(key=>localStorage.removeItem(key));
           localStorage.setItem("adminEmail",user.email||"");
           localStorage.setItem("adminRole",admin.role||"admin");
-          window.location.href=admin.role==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html";return;
+          window.location.replace("/admin/dashboard.html");return;
         }
         const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
         if(sellerError)throw sellerError;
