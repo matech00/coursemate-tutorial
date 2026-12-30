@@ -17,7 +17,7 @@ module.exports = async function handler(req, res) {
         const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
         if (!url || !key) return res.status(500).json({ error: 'Order lookup is not configured.' });
         const body = req.body || {};
-        const orderNumber = String(body.order_number || '').trim();
+        const orderNumber = String(body.order_number || '').trim().toUpperCase();
         const email = String(body.email || '').trim().toLowerCase();
         if (!orderNumber || orderNumber.length > 100 || !validEmail(email)) {
             return res.status(400).json({ error: 'Enter a valid order number and email address.' });
