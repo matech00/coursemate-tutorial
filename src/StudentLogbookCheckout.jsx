@@ -57,7 +57,7 @@ export default function StudentLogbookCheckout(){
     if(!items.length){setToast({message:"Your cart is empty.",type:"error"});return;}
     const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
     if(!values.studentName||!values.matricNumber||!values.email||!values.phone||!values.programme||!values.level){setToast({message:"Please fill in all required fields.",type:"error"});return;}
-    if(!/^NOU\\d{9}$/.test(values.matricNumber)){setToast({message:"Invalid Matric Number. Format: NOU + 9 digits (e.g., NOU123456789).",type:"error"});return;}
+    if(!/^NOU\d{9}$/.test(values.matricNumber)){setToast({message:"Invalid Matric Number. Format: NOU + 9 digits (e.g., NOU123456789).",type:"error"});return;}
     if(!PaystackPop||typeof PaystackPop!=="function"){setToast({message:"Paystack could not load. Refresh the page and try again.",type:"error"});return;}
     const paystackKey=import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
     if(typeof paystackKey!=="string"||!/^pk_(test|live)_[A-Za-z0-9]+$/.test(paystackKey)){setToast({message:"Payment service is not configured. Please contact support.",type:"error"});return;}
