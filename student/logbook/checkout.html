@@ -313,6 +313,7 @@
                         orderDate: new Date(retryOrder.order_date).toLocaleDateString(),
                         deliveryDate: retryOrder.delivery_date ? new Date(retryOrder.delivery_date).toLocaleDateString() : ''
                     }));
+                    localStorage.setItem('lastOrder', sessionStorage.getItem('lastOrder'));
                     localStorage.setItem('studentEmail', retryOrder.email);
                     localStorage.setItem('studentName', retryOrder.student_name);
                     clearCart();
@@ -428,6 +429,7 @@
                                 orderDate: new Date(order.order_date).toLocaleDateString(),
                                 deliveryDate: order.delivery_date ? new Date(order.delivery_date).toLocaleDateString() : ''
                             }));
+                            localStorage.setItem('lastOrder', sessionStorage.getItem('lastOrder'));
                             localStorage.setItem('studentEmail', order.email);
                             localStorage.setItem('studentName', order.student_name);
                             clearCart();
