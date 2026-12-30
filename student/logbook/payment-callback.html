@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirming Payment - CourseMate</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f9fafb;color:#111827;font-family:Inter,system-ui,sans-serif}
+    main{width:min(92%,460px);padding:32px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;text-align:center;box-sizing:border-box}
+    .loader{width:34px;height:34px;margin:0 auto 18px;border:4px solid #e5e7eb;border-top-color:#008751;border-radius:50%;animation:spin .8s linear infinite}
+    h1{font-size:21px;margin:0 0 10px}p{color:#6b7280;line-height:1.6}
+    a{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:8px;background:#008751;color:#fff;text-decoration:none;font-weight:600}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="loader" id="loader"></div>
+    <h1 id="heading">Confirming your payment</h1>
+    <p id="message">Please wait while CourseMate verifies your transaction securely.</p>
+    <a id="back" href="checkout.html" hidden>Return to checkout</a>
+  </main>
+  <script>
+    (async function(){
+      const params=new URLSearchParams(location.search);
+      const type=params.get("type");
+      const orderNumber=params.get("order");
+      const reference=params.get("reference");
+      const heading=document.getElementById("heading");
+      const message=document.getElementById("message");
+      const loader=document.getElementById("loader");
+      const back=document.getElementById("back");
+      const fail=(text)=>{
+        loader.hidden=true;
+        heading.textContent="Payment not confirmed";
+        message.textContent=text;
+        back.hidden=false;
+        back.href=type==="instant"?"quick-buy.html":"checkout.html";
+      };
+      try{
+        const active=JSON.parse(sessionStorage.getItem("activeLogbookPayment")||"null");
+        if(!active||!active.order||active.order.order_number!==orderNumber||!reference){
+          fail("We could not match this payment with the current checkout session. Please return to checkout and contact support before attempting another payment.");
+          return;
+        }
+        let response;
+        if(type==="normal"){
+          response=await fetch("/api/verify-logbook-payment",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({order_number:orderNumber,reference})
+          });
+        }else if(type==="instant"){
+          response=await fetch("/api/send-email",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({type:"instant_sale",instant_id:orderNumber,reference})
+          });
+        }else{
+          fail("The payment type is invalid. Please contact CourseMate support.");
+          return;
+        }
+        const result=await response.json();
+        if(!response.ok||!result.success)throw new Error(result.error||"The payment could not be verified.");
+        if(type==="normal"){
+          const order=active.order;
+          sessionStorage.setItem("lastOrder",JSON.stringify({
+            orderNumber:order.order_number,studentName:order.student_name,email:order.email,
+            logbook:order.logbook_code,logbookName:order.logbook_name,
+            itemsCount:active.itemsCount||1,amount:order.amount,
+            orderDate:new Date(order.order_date).toLocaleDateString(),
+            deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""
+          }));
+          sessionStorage.removeItem("activeLogbookPayment");
+          location.replace("confirmation.html");
+        }else{
+          const order=active.order;
+          sessionStorage.setItem("lastInstantOrder",JSON.stringify({
+            instantId:order.order_number,buyerName:order.student_name,email:order.email,
+            logbookCode:order.logbook_code,logbookName:order.logbook_name,amount:order.amount,
+            sellerName:active.sellerName||"",sellerCode:active.sellerCode||"",
+            orderDate:new Date(order.order_date).toLocaleDateString(),
+            orderTime:new Date(order.order_date).toLocaleTimeString()
+          }));
+          sessionStorage.removeItem("activeLogbookPayment");
+          location.replace("receipt.html");
+        }
+      }catch(error){
+        console.error("CourseMate payment callback verification failed:",error);
+        fail(error.message||"We could not verify your payment. Do not pay again yet. Return to checkout and retry confirmation or contact support.");
+      }
+    })();
+  </script>
+</body>
+</html>
