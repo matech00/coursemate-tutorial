@@ -189,7 +189,8 @@ export default function PaymentPage() {
     setNotice("");
 
     try {
-      const handler = new window.PaystackPop().newTransaction({
+      const paystack = new window.PaystackPop();
+      paystack.newTransaction({
         key: paystackKey,
         email: user.email,
         amount: amount * 100,
