@@ -73,8 +73,18 @@ if (req.method === 'OPTIONS') return res.status(204).end();
         const phone = clean(body.phone, 30);
         const programme = clean(body.programme, 120);
         const level = clean(body.level, 40);
-        if (type === 'normal' && (!/^NOU\d{9}$/.test(matricNumber) || !phone || !programme || !level)) {
-            return res.status(400).json({ error: 'Complete the required student and programme details.' });
+        if (type === 'normal') {
+            const missing = [];
+            if (!matricNumber) missing.push('matric number');
+            if (!phone) missing.push('phone number');
+            if (!programme) missing.push('programme');
+            if (!level) missing.push('level');
+            if (missing.length) {
+                return res.status(400).json({
+                    error: 'Please provide your ' + missing.join(', ') + '.',
+                    missing_fields: missing
+                });
+            }
         }
 
         let sellerCode = null;
