@@ -156,7 +156,8 @@ function LandingStats() {
 function LandingNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
-  const [dashboardHref, setDashboardHref] = useState("/student/dashboard.html");
+  const [dashboardHref, setDashboardHref] = useState(localStorage.getItem("adminEmail") ? "/admin/dashboard.html" : "/student/dashboard.html");
+  const [isAdmin, setIsAdmin] = useState(() => Boolean(localStorage.getItem("adminEmail")));
   useEffect(() => {
     const syncLoginState = () => setIsLoggedIn(Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
     window.addEventListener("storage", syncLoginState);
@@ -178,13 +179,17 @@ function LandingNavigation() {
         localStorage.setItem("adminEmail", user.email || "");
         localStorage.setItem("adminRole", admin.role || "admin");
         setDashboardHref("/admin/dashboard.html");
+        setIsAdmin(true);
         setIsLoggedIn(true);
-        window.location.replace("/admin/dashboard.html");
       } catch (error) { console.error("Could not resolve administrator landing route:", error); }
     }
     resolveAdminRoute();
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    document.body.classList.toggle("coursemate-admin-home", isAdmin);
+    return () => document.body.classList.remove("coursemate-admin-home");
+  }, [isAdmin]);
   const closeMenu = () => setMenuOpen(false);
   const links = [
     ["#services", "Services"],
@@ -195,6 +200,7 @@ function LandingNavigation() {
   ];
 
   return <>
+    <style>{`body.coursemate-admin-home a[href*="student/logbook/shop.html"] { display: none !important; }`}</style>
     <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-4 md:px-8">
       <div className="max-w-7xl w-full mx-auto flex justify-between items-center">
         <a href="/" className="text-2xl font-bold text-primary-500 flex items-center gap-2">
