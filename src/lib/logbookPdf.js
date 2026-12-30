@@ -23,14 +23,20 @@ function drawCentered(page, text, y, size, font, color) { var w = font.widthOfTe
 
 async function generateOrderPDF(order) {
     var pdfDoc = await PDFLib.PDFDocument.create();
-    var code = (order.logbook_code || '').toUpperCase().replace(/\s/g, '');
     var logoBytes = await loadLogo();
-    if (code.includes('PHY191'))       await generatePHY191PDF(pdfDoc, order, logoBytes);
-    else if (code.includes('CIT104'))  await generateCIT104PDF(pdfDoc, order, logoBytes);
-    else if (code.includes('CIT191') || code.includes('IFT191')) await generateIFT191PDF(pdfDoc, order, logoBytes);
-    else if (code.includes('BIO191') || code.includes('BIO107')) await generateBIO191PDF(pdfDoc, order, logoBytes);
-    else if (code.includes('MTH101'))  await generateMTH101PDF(pdfDoc, order, logoBytes);
-    else                               await generatePHY191PDF(pdfDoc, order, logoBytes);
+    var entries = Array.isArray(order.logbook_codes) && order.logbook_codes.length
+        ? order.logbook_codes
+        : [{ code: order.logbook_code || '', logbookName: order.logbook_name || '' }];
+    for (var entry of entries) {
+        var code = String(entry.code || '').toUpperCase().replace(/\s/g, '');
+        var pageOrder = { ...order, logbook_code: entry.code, logbook_name: entry.logbookName || entry.code };
+        if (code.includes('PHY191'))       await generatePHY191PDF(pdfDoc, pageOrder, logoBytes);
+        else if (code.includes('CIT104'))  await generateCIT104PDF(pdfDoc, pageOrder, logoBytes);
+        else if (code.includes('CIT191') || code.includes('IFT191')) await generateIFT191PDF(pdfDoc, pageOrder, logoBytes);
+        else if (code.includes('BIO191') || code.includes('BIO107')) await generateBIO191PDF(pdfDoc, pageOrder, logoBytes);
+        else if (code.includes('MTH101'))  await generateMTH101PDF(pdfDoc, pageOrder, logoBytes);
+        else                               await generatePHY191PDF(pdfDoc, pageOrder, logoBytes);
+    }
     var pdfBytes = await pdfDoc.save();
     return URL.createObjectURL(new Blob([pdfBytes], { type: 'application/pdf' }));
 }
