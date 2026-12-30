@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { supabase } from "./lib/supabase.js";
 import heroImage from "../hero.jpg";
 import aboutImage from "../about.jpg";
 import tutorialImage from "../tutorial.jpg";
@@ -155,6 +156,7 @@ function LandingStats() {
 function LandingNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
+  const [dashboardHref, setDashboardHref] = useState("/student/dashboard.html");
   useEffect(() => {
     const syncLoginState = () => setIsLoggedIn(Boolean(localStorage.getItem("studentEmail") || localStorage.getItem("adminEmail")));
     window.addEventListener("storage", syncLoginState);
@@ -163,6 +165,25 @@ function LandingNavigation() {
       window.removeEventListener("storage", syncLoginState);
       document.removeEventListener("visibilitychange", syncLoginState);
     };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    async function resolveAdminRoute() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data: admin, error } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+        if (error) throw error;
+        if (!active || !admin) return;
+        localStorage.setItem("adminEmail", user.email || "");
+        localStorage.setItem("adminRole", admin.role || "admin");
+        setDashboardHref("/admin/dashboard.html");
+        setIsLoggedIn(true);
+        window.location.replace("/admin/dashboard.html");
+      } catch (error) { console.error("Could not resolve administrator landing route:", error); }
+    }
+    resolveAdminRoute();
+    return () => { active = false; };
   }, []);
   const closeMenu = () => setMenuOpen(false);
   const links = [
@@ -185,7 +206,7 @@ function LandingNavigation() {
           <a href="student/logbook/shop.html" className="text-gray-600 hover:text-primary-500 text-sm font-medium transition-colors"><i className="fas fa-book" /> Logbook</a>
           <a href="login.html" className={`guest-only px-4 py-2 border border-gray-300 rounded-lg hover:border-primary-500 hover:text-primary-500 text-sm font-medium transition-all items-center ${isLoggedIn ? "hidden" : "inline-flex"}`}>Login</a>
           <a href="register.html?source=tutorial" className={`guest-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center ${isLoggedIn ? "hidden" : "inline-flex"}`}>Get Started</a>
-          <a href="student/dashboard.html" className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center ${isLoggedIn ? "inline-flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
+          <a href={dashboardHref} className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm font-medium transition-all shadow-sm hover:shadow-md items-center ${isLoggedIn ? "inline-flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
         </div>
         <button type="button" aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)} className="md:hidden text-gray-600 text-2xl hover:text-primary-500 transition">
           <i className={menuOpen ? "fas fa-times" : "fas fa-bars"} />
@@ -198,7 +219,7 @@ function LandingNavigation() {
         <a href="student/logbook/shop.html" onClick={closeMenu} className="text-gray-600 hover:text-primary-500 text-sm font-medium"><i className="fas fa-book" /> Logbook</a>
         <a href="login.html" onClick={closeMenu} className={`guest-only px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "hidden" : "flex"}`}>Login</a>
         <a href="register.html?source=tutorial" onClick={closeMenu} className={`guest-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "hidden" : "flex"}`}>Get Started</a>
-        <a href="student/dashboard.html" onClick={closeMenu} className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
+        <a href={dashboardHref} onClick={closeMenu} className={`logged-in-only px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium text-center items-center justify-center ${isLoggedIn ? "flex" : "hidden"}`}><i className="fas fa-tachometer-alt" /> Dashboard</a>
       </div>
     </div>
   </>;
@@ -455,7 +476,7 @@ function LandingFooter() {
             </div>
           </div>
           <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Quick Links</h4><ul className="space-y-2"><li><a href="#services" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Services</a></li><li><a href="#about" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">About Us</a></li><li><a href="#programs" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Programs</a></li><li><a href="#faq" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">FAQ</a></li><li><a href="#feedback" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Contact</a></li></ul></div>
-          <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Student</h4><ul className="space-y-2"><li><a href="login.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Login</a></li><li><a href="register.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Register</a></li><li><a href="student/dashboard.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Dashboard</a></li><li><a href="student/logbook/shop.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Buy Logbook</a></li></ul></div>
+          <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Student</h4><ul className="space-y-2"><li><a href="login.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Login</a></li><li><a href="register.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Register</a></li><li><a href={dashboardHref} className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Dashboard</a></li><li><a href="student/logbook/shop.html" className="text-gray-400 hover:text-primary-400 text-sm transition-colors">Buy Logbook</a></li></ul></div>
           <div><h4 className="text-sm font-semibold uppercase tracking-wider mb-4 text-gray-400">Contact</h4><ul className="space-y-2 text-gray-400 text-sm"><li><i className="fas fa-envelope mr-2 w-5"></i><a href="mailto:coursematetutorial@gmail.com" className="hover:text-primary-400 transition-colors">coursematetutorial@gmail.com</a></li><li><i className="fas fa-phone mr-2 w-5"></i> <a href="tel:+23407013673960" className="hover:text-primary-400 transition-colors">+234 0701 367 3960</a></li><li><i className="fas fa-map-marker-alt mr-2 w-5"></i> 25, Owolabi Balogun St, Behind NOUN Back Gate Lagos, Nigeria.</li></ul></div>
         </div>
         <div className="border-t border-gray-800 mt-8 pt-8 text-center text-gray-500 text-sm">&copy; 2026 CourseMate Tutorial. All rights reserved.</div>
