@@ -7,7 +7,7 @@ const readCart = () => { try { const value=JSON.parse(localStorage.getItem(CART_
 const money = value => "₦" + Number(value||0).toLocaleString("en-NG");
 
 export default function StudentLogbookShop() {
-  const { isAdmin, adminRole, logout } = useCourseMateAdminSession();
+  const { isAdmin, logout } = useCourseMateAdminSession();
   const [books,setBooks]=useState([]);
   const [cart,setCart]=useState(readCart);
   const [status,setStatus]=useState("loading");
