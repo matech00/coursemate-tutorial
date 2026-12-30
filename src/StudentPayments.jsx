@@ -124,7 +124,8 @@ export default function StudentPayments() {
           {display_name:"User ID",variable_name:"user_id",value:student.userId}
         ]},
         onSuccess:response=>verifyPaymentBackend(plan,response.reference),
-        onCancel:()=>{setPaying(false);setNotice("Payment cancelled.");}
+        onCancel:()=>{setPaying(false);setNotice("Payment cancelled.");},
+        onError:error=>{console.error("Paystack checkout error:",error);setPaying(false);setNotice(error?.message||"Paystack could not open the payment window. Please try again.");}
       });
       
     }catch(error){
