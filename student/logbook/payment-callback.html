@@ -35,7 +35,7 @@
         heading.textContent="Payment not confirmed";
         message.textContent=text;
         back.hidden=false;
-        back.href=type==="instant"?"quick-buy.html":"checkout.html";
+        back.href=type==="instant"?"shop.html":"checkout.html";
       };
       try{
         const active=JSON.parse(sessionStorage.getItem("activeLogbookPayment")||"null");
