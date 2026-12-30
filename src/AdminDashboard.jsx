@@ -13,7 +13,8 @@ const NAV_ITEMS = [
   ["announcements.html", "Announcements", "fa-bullhorn"],
   ["settings.html", "Settings", "fa-cog"],
   ["flyer.html", "Print Flyer", "fa-print"],
-  ["/admin/print-orders.html", "Logbook Print Queue", "fa-print"]
+  ["/admin/print-orders.html", "Logbook Print Queue", "fa-print"],
+  ["/student/logbook/shop.html", "Logbook Shop", "fa-book"]
 ];
 const money = (value) => "₦" + Number(value || 0).toLocaleString();
 const dateKey = () => new Date().toISOString().split("T")[0];
