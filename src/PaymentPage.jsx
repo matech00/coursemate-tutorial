@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PaystackPop from "@paystack/inline-js";
 import { supabase } from "./lib/supabase.js";
 
 const pageStyles = `
@@ -171,7 +172,7 @@ export default function PaymentPage() {
       setNoticeType("error");
       return;
     }
-    if (!window.PaystackPop) {
+    if (!PaystackPop) {
       setNotice("Payment service is still loading. Please try again.");
       setNoticeType("error");
       return;
@@ -189,7 +190,7 @@ export default function PaymentPage() {
     setNotice("");
 
     try {
-      const paystack = new window.PaystackPop();
+      const paystack = new PaystackPop();
       paystack.newTransaction({
         key: paystackKey,
         email: user.email,
