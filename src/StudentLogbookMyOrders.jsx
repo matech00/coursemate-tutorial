@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useCourseMateAdminSession } from "./lib/useCourseMateAdminSession.js";
 
 const PAGE_STYLES=`
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
@@ -29,17 +30,18 @@ const orderItems=order=>{
  return Array.from(grouped.values());
 };
 export default function StudentLogbookMyOrders(){
+ const { isAdmin, adminRole, logout } = useCourseMateAdminSession();
  const [email,setEmail]=useState(()=>localStorage.getItem("studentEmail")||"");
  const [code,setCode]=useState("");const [challenge,setChallenge]=useState("");
  const [orders,setOrders]=useState([]);const [step,setStep]=useState("email");
  const [message,setMessage]=useState("Enter the email address used for your logbook purchases.");
  const [busy,setBusy]=useState(false);
- const tutorial=localStorage.getItem("isTutorialStudent")==="true",admin=Boolean(localStorage.getItem("adminEmail"));
- const logout=()=>{["studentEmail","studentName","adminEmail","isTutorialStudent"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
+ const tutorial=localStorage.getItem("isTutorialStudent")==="true";
+
  const requestCode=async event=>{event?.preventDefault();const mail=email.trim().toLowerCase();if(!mail){setMessage("Enter your checkout email.");return;}setBusy(true);setMessage("Sending verification code...");try{const response=await fetch(window.location.origin+"/api/logbook-order-history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"request_code",email:mail})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not send code.");setChallenge(result.challenge||"");setEmail(mail);setCode("");setStep("code");setMessage(result.message||"Check your email for the six-digit code.");}catch(error){setMessage(error.message||"Could not send verification code.");}finally{setBusy(false);}};
  const verifyCode=async event=>{event?.preventDefault();if(!challenge){setMessage("No active verification code was found. Request a new code.");return;}setBusy(true);setMessage("Verifying your email...");try{const response=await fetch(window.location.origin+"/api/logbook-order-history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"verify_code",email:email.trim().toLowerCase(),code,challenge})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Verification failed.");setOrders(result.orders||[]);setStep("orders");setMessage("");}catch(error){setMessage(error.message||"Verification failed.");}finally{setBusy(false);}};
  const reset=()=>{setStep("email");setChallenge("");setCode("");setOrders([]);setMessage("Enter the email address used for your logbook purchases.");};
- return <div className="logbook-my-orders"><style>{PAGE_STYLES}</style><nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{admin?<><a href="/admin/dashboard.html">Admin</a><a href="shop.html">Shop</a></>:tutorial?<><a href="../../student/dashboard.html">Dashboard</a><a href="shop.html">Shop</a><button type="button" className="btn btn-primary" onClick={logout}>Logout</button></>:<><a href="../../index.html">Home</a><a href="shop.html">Shop</a><a href="../../login.html">Login</a><a href="../../register.html">Register</a></>}</div></nav>
+ return <div className="logbook-my-orders"><style>{PAGE_STYLES}</style><nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">{admin?<><a href={adminRole==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html"}>Admin</a><a href="/admin/print-orders.html">Print Queue</a><a href="shop.html">Shop</a></>:tutorial?<><a href="../../student/dashboard.html">Dashboard</a><a href="shop.html">Shop</a><button type="button" className="btn btn-primary" onClick={logout}>Logout</button></>:<><a href="../../index.html">Home</a><a href="shop.html">Shop</a><a href="../../login.html">Login</a><a href="../../register.html">Register</a></>}</div></nav>
  <main className="container"><section className="card"><h1>My Orders</h1><p className="muted">View all your logbook purchases and track their progress.</p>
  {step==="email"&&<form className="search-row" onSubmit={requestCode}><input type="email" aria-label="Checkout email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your checkout email" required/><button className="btn btn-primary" disabled={busy}>{busy?"Sending...":"Send verification code"}</button></form>}
  {step==="code"&&<form className="search-row" onSubmit={verifyCode}><input inputMode="numeric" autoComplete="one-time-code" aria-label="Verification code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter 6-digit code" maxLength={6} required/><button className="btn btn-primary" disabled={busy||code.length!==6}>{busy?"Verifying...":"Verify and view orders"}</button><button type="button" className="btn" onClick={requestCode} disabled={busy}>Send new code</button></form>}
