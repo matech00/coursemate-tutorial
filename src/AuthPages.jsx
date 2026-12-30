@@ -118,7 +118,7 @@ function RegisterPage() {
     if(!active||!user) return;
     const {data:admin,error:adminError}=await supabase.from("admins").select("role").eq("user_id",user.id).maybeSingle();
     if(adminError){setError("Could not verify your account role. Please refresh.");return;}
-    if(admin){window.location.href=admin.role==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html";return;}
+    if(admin){window.location.replace("/admin/dashboard.html");return;}
     const {data:seller,error:sellerError}=await supabase.from("sellers").select("seller_code,name").eq("user_id",user.id).maybeSingle();
     if(sellerError){setError("Could not verify your account role. Please refresh.");return;}
     if(seller){localStorage.setItem("isSeller","true");localStorage.setItem("sellerCode",seller.seller_code);localStorage.setItem("sellerName",seller.name);localStorage.setItem("sellerEmail",user.email||"");window.location.href="/admin/seller-dashboard.html";return;}
