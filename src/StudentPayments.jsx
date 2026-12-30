@@ -115,7 +115,8 @@ export default function StudentPayments() {
     const amount=plan==="full"?fees.full:fees.monthly;
     const reference="CMT-"+Date.now()+"-"+Math.floor(Math.random()*1000);
     try{
-      const handler=new window.PaystackPop().newTransaction({
+      const paystack = new window.PaystackPop();
+      paystack.newTransaction({
         key:PAYSTACK_PUBLIC_KEY,email:student.email,amount:amount*100,currency:"NGN",reference:reference,
         metadata:{custom_fields:[
           {display_name:"Plan",variable_name:"plan",value:plan},
