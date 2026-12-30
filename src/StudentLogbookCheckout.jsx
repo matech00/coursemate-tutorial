@@ -47,7 +47,20 @@ export default function StudentLogbookCheckout(){
     if(activePayment?.access_code){setBusy(true);setToast(null);try{await confirmPayment(activePayment);}catch(error){if(error.message.includes("not completed")||error.message.includes("not awaiting payment")){openPayment(activePayment.access_code,activePayment);}else{setToast({message:"We are checking your existing payment. Do not pay again. "+error.message,type:"warning"});}}finally{setBusy(false);}return;}
     setBusy(true);setToast(null);
     try{
-      const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
+      // Read submitted DOM values as the source of truth, including browser autofill.
+      const submitted = new FormData(event.currentTarget);
+      const field = key => String(submitted.get(key) ?? "").trim();
+      const values = {
+        studentName: field("studentName"),
+        matricNumber: field("matricNumber").toUpperCase(),
+        email: field("email"),
+        phone: field("phone"),
+        programme: field("programme"),
+        level: field("level"),
+        group: field("group"),
+        department: field("department"),
+        studyCentre: field("studyCentre")
+      };
       const response=await fetch(window.location.origin+"/api/create-logbook-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_type:"normal",student_name:values.studentName,matric_number:values.matricNumber,email:values.email,phone:values.phone,department:values.department,programme:values.programme,level:values.level,student_group:values.group,study_centre:values.studyCentre,logbook_items:items.map(item=>({code:item.code,quantity:item.quantity||1}))})});
       const payload=await response.json();
       if(!response.ok||!payload.order||!payload.access_code||!payload.reference)throw new Error(payload.error||"Could not initialize your payment.");
@@ -165,7 +178,7 @@ export default function StudentLogbookCheckout(){
           ["group","Group (optional)","e.g., Group A","text",false],
           ["department","Department (optional)","e.g., Computer Science","text",false],
           ["studyCentre","Study Centre (optional)","e.g., Ikorodu Study Centre","text",false]
-        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||activePayment||busy)}/></div>)}
+        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} name={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||activePayment||busy)}/></div>)}
         <button type="submit" id="payBtn" className="btn btn-primary" disabled={busy||!items.length}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Preparing order..."}</>:<><i className="fas fa-credit-card"/> {pending?"Retry Confirmation":activePayment?"Continue Payment":"Pay"}</>}</button>
       </form>
       {busy&&<div style={{textAlign:"center",marginTop:"1rem"}}><div className="loader" style={{borderTopColor:"var(--primary)"}}/><p style={{color:"var(--muted)",marginTop:".5rem"}}>Processing payment...</p></div>}
