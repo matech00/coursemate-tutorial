@@ -178,7 +178,7 @@ export default function StudentLogbookCheckout(){
           ["group","Group (optional)","e.g., Group A","text",false],
           ["department","Department (optional)","e.g., Computer Science","text",false],
           ["studyCentre","Study Centre (optional)","e.g., Ikorodu Study Centre","text",false]
-        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||prepared)}/></div>)}
+        ].map(([key,label,placeholder,type,required])=><div className="form-group" key={key}><label htmlFor={key}>{label} {required&&<span style={{color:"#dc2626"}}>*</span>}</label><input id={key} type={type} placeholder={placeholder} required={required} value={form[key]} onChange={e=>update(key,e.target.value)} disabled={Boolean(pending||prepared||busy)}/></div>)}
         <button type="submit" id="payBtn" className="btn btn-primary" disabled={busy||!items.length||(!pending&&!prepared)}>{busy?<><span className="loader"/> {pending?"Confirming payment...":"Preparing order..."}</>:<><i className="fas fa-credit-card"/> {pending?"Retry Confirmation":"Pay"}</>}</button>
       </form>
       {busy&&<div style={{textAlign:"center",marginTop:"1rem"}}><div className="loader" style={{borderTopColor:"var(--primary)"}}/><p style={{color:"var(--muted)",marginTop:".5rem"}}>Processing payment...</p></div>}
