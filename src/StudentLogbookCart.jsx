@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
+import { useCourseMateAdminSession } from "./lib/useCourseMateAdminSession.js";
 const CART_KEY="logbookCart";
 const readCart=()=>{try{const value=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(value)?value.map(item=>({...item,quantity:Math.max(1,Math.min(20,Math.floor(Number(item.quantity)||1)))})):[];}catch{return[];}};
 const money=value=>"₦"+Number(value||0).toLocaleString("en-NG");
 export default function StudentLogbookCart(){
+  const { isAdmin, adminRole, logout } = useCourseMateAdminSession();
   const [cart,setCart]=useState(readCart);
   useEffect(()=>{const sync=()=>setCart(readCart());window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[]);
   const save=next=>{localStorage.setItem(CART_KEY,JSON.stringify(next));setCart(next);};
   const remove=code=>save(cart.filter(item=>String(item.code)!==String(code)));
   const changeQuantity=(code,delta)=>{const next=cart.map(item=>String(item.code)===String(code)?{...item,quantity:Math.max(1,Math.min(20,(Number(item.quantity)||1)+delta))}:item);save(next);};
-  const isAdmin=Boolean(localStorage.getItem("adminEmail")),isStudent=localStorage.getItem("isTutorialStudent")==="true";
-  const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(key=>localStorage.removeItem(key));sessionStorage.clear();window.location.href="../../index.html";};
+  const isStudent=localStorage.getItem("isTutorialStudent")==="true";
+
   const total=cart.reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.quantity)||1),0);
   const unitCount=cart.reduce((sum,item)=>sum+(Number(item.quantity)||1),0);
   return <div className="logbook-cart-page"><style>{String.raw`
@@ -155,7 +157,7 @@ export default function StudentLogbookCart(){
         }
     `}</style>
     <nav className="navbar"><a href="../../index.html" className="brand">Course<span>Mate</span></a><div className="nav-links">
-      {isAdmin?<><a href="/admin/dashboard.html"><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
+      {isAdmin?<><a href={adminRole==="super_admin"?"/admin/super-settings.html":"/admin/dashboard.html"}><i className="fas fa-tachometer-alt"/> Admin</a><a href="/admin/print-orders.html"><i className="fas fa-print"/> Print Queue</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:isStudent?<><a href="../../student/dashboard.html"><i className="fas fa-tachometer-alt"/> Dashboard</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><button type="button" className="nav-action" onClick={logout}>Logout</button></>:<><a href="../../index.html"><i className="fas fa-home"/> Home</a><a href="shop.html"><i className="fas fa-book"/> Shop</a><a href="my-orders.html"><i className="fas fa-list"/> My Orders</a><a href="../../login.html"><i className="fas fa-sign-in-alt"/> Login</a><a href="../../register.html"><i className="fas fa-user-plus"/> Register</a></>}
     </div></nav>
     <div className="container"><div className="page-header"><h1><i className="fas fa-shopping-cart"/> Your Cart</h1><p>Review your items and proceed to checkout.</p></div>
       {cart.length===0?<div className="empty-state"><i className="fas fa-shopping-cart"/><h2>Your cart is empty</h2><p>Add some logbooks to get started.</p><a href="shop.html" className="btn btn-primary" style={{display:"inline-flex",width:"auto",padding:".75rem 1.75rem"}}><i className="fas fa-book"/> Browse Logbooks</a></div>:<div className="cart-card">
