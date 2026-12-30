@@ -220,6 +220,7 @@
             localStorage.removeItem('isTutorialStudent');
             localStorage.removeItem('adminEmail');
             sessionStorage.clear();
+            localStorage.removeItem('lastOrder');
             window.location.href = '../../index.html';
         }
 
@@ -247,7 +248,7 @@
         }
 
         async function loadCurrentOrder() {
-            var orderData = sessionStorage.getItem('lastOrder');
+            var orderData = (sessionStorage.getItem('lastOrder') || localStorage.getItem('lastOrder'));
             if (!orderData) {
                 document.getElementById('orderNumber').textContent = 'No order found';
                 renderStatusTracker('accepted');
@@ -339,7 +340,7 @@
         }
 
         async function loadMyOrders() {
-            var orderData = sessionStorage.getItem('lastOrder');
+            var orderData = (sessionStorage.getItem('lastOrder') || localStorage.getItem('lastOrder'));
             if (!orderData) {
                 document.getElementById('myOrdersContent').innerHTML = '<p style="color: var(--muted); text-align: center; font-size: 0.9rem;">Use your order number and checkout email on the My Orders page to look up an order.</p>';
                 return;
@@ -372,7 +373,7 @@
             document.getElementById('feedbackModal').classList.add('active');
             document.getElementById('feedbackSuccessView').style.display = 'none';
             document.getElementById('feedbackFormView').style.display = 'block';
-            var orderData = sessionStorage.getItem('lastOrder');
+            var orderData = (sessionStorage.getItem('lastOrder') || localStorage.getItem('lastOrder'));
             if (orderData) {
                 try {
                     var o = JSON.parse(orderData);
