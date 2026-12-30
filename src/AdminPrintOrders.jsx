@@ -106,7 +106,8 @@ export default function AdminPrintOrders() {
  const notifyReady=async order=>{
   setBusy(true);try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Administrator session expired.");
    const response=await fetch("/api/send-email",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({type:"ready_for_pickup",order_number:order.order_number,pickup_location:"NOUN Ikorodu Study Centre"})});
-   if(!response.ok)throw new Error("Pickup email could not be sent. The order has not been marked ready.");
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||("Pickup email request failed with HTTP "+response.status+". The order has not been marked ready."));
    await updateStatus(order,{status:"ready",printed_by:adminEmail,printed_at:new Date().toISOString(),print_count:(order.print_count||0)+1},"Order marked ready. Pickup email sent.");
   }catch(err){notify(err.message||"Could not notify the student.","error");}finally{setBusy(false);}
  };
