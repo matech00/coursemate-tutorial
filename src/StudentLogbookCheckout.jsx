@@ -21,20 +21,30 @@ export default function StudentLogbookCheckout(){
   const logout=()=>{["studentEmail","studentName","isTutorialStudent","adminEmail"].forEach(k=>localStorage.removeItem(k));sessionStorage.clear();window.location.href="../../index.html";};
   const complete=order=>{sessionStorage.removeItem("pendingLogbookPayment");sessionStorage.removeItem("activeLogbookPayment");sessionStorage.setItem("lastOrder",JSON.stringify({orderNumber:order.order_number,studentName:order.student_name,email:order.email,logbook:order.logbook_code,logbookName:order.logbook_name,itemsCount:pending?.itemsCount||unitCount,amount:order.amount,orderDate:new Date(order.order_date).toLocaleDateString(),deliveryDate:order.delivery_date?new Date(order.delivery_date).toLocaleDateString():""}));localStorage.removeItem(CART_KEY);window.location.href="confirmation.html";};
   const retry=async()=>{if(!pending)return;setBusy(true);try{const response=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:pending.order.order_number,reference:pending.reference})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Confirmation is still pending.");complete(pending.order);}catch(error){console.error("Payment retry failed:",error);setToast({message:"Confirmation is still pending. Do not pay again. Keep your payment reference.",type:"error"});}finally{setBusy(false);}};
-  const openPayment=accessCode=>{
+  const confirmPayment=async(payment)=>{
+    const response=await fetch(window.location.origin+"/api/verify-logbook-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_number:payment.order.order_number,reference:payment.reference})});
+    const result=await response.json();
+    if(!response.ok||!result.success)throw new Error(result.error||"Payment confirmation is still pending.");
+    complete(payment.order);
+  };
+  const openPayment=(accessCode,payment)=>{
     try{
       const popup=new Paystack();
-      popup.resumeTransaction(accessCode);
+      popup.resumeTransaction(accessCode,{
+        onSuccess:async transaction=>{setBusy(true);try{await confirmPayment({...payment,reference:transaction.reference||payment.reference});}catch(error){console.error("Payment verification after Paystack success failed:",error);setPending({...payment,reference:transaction.reference||payment.reference});sessionStorage.setItem("pendingLogbookPayment",JSON.stringify({...payment,reference:transaction.reference||payment.reference}));setToast({message:"Paystack completed the payment. CourseMate is still confirming it. Do not pay again; use Retry Confirmation.",type:"warning"});}finally{setBusy(false);}},
+        onError:error=>{console.error("Paystack checkout error:",error);setToast({message:error?.message||"Paystack could not load this transaction. Try Retry Confirmation before paying again.",type:"error"});},
+        onCancel:()=>{}
+      });
     }catch(error){
       console.error("Paystack popup error:",error);
-      setToast({message:error?.message||"Unable to open Paystack. Please try again.",type:"error"});
+      setToast({message:error?.message||"Unable to open Paystack. Try Retry Confirmation if you have already paid.",type:"error"});
     }
   };
   const submit=async event=>{
     event.preventDefault();
     if(pending){retry();return;}
     if(busy)return;
-    if(activePayment?.access_code){openPayment(activePayment.access_code);return;}
+    if(activePayment?.access_code){setBusy(true);setToast(null);try{await confirmPayment(activePayment);}catch(error){if(error.message.includes("not completed")||error.message.includes("not awaiting payment")){openPayment(activePayment.access_code,activePayment);}else{setToast({message:"We are checking your existing payment. Do not pay again. "+error.message,type:"warning"});}}finally{setBusy(false);}return;}
     setBusy(true);setToast(null);
     try{
       const values={...form,studentName:form.studentName.trim(),matricNumber:form.matricNumber.trim().toUpperCase(),email:form.email.trim(),phone:form.phone.trim(),department:form.department.trim(),programme:form.programme.trim(),level:form.level.trim(),group:form.group.trim(),studyCentre:form.studyCentre.trim()};
@@ -44,7 +54,7 @@ export default function StudentLogbookCheckout(){
       const payment={order:payload.order,access_code:payload.access_code,reference:payload.reference,itemsCount:unitCount};
       sessionStorage.setItem("activeLogbookPayment",JSON.stringify(payment));
       setActivePayment(payment);
-      openPayment(payload.access_code);
+      openPayment(payload.access_code,payment);
     }catch(error){
       console.error("Order/payment initialization failed:",error);
       setToast({message:error.message||"Could not prepare your payment. Please try again.",type:"error"});
