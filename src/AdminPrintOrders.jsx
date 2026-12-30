@@ -66,21 +66,34 @@ export default function AdminPrintOrders() {
   if(err) notify(err.message,"error"); else {notify(success,"success");await loadAll();}
   setBusy(false);
  };
- const doPrint=async(order,code,copyNumber=1)=>{
+ const doPrintAll=async(order)=>{
   setBusy(true);const printWindow=window.open("about:blank","_blank");
   try{
    if(!printWindow)throw new Error("The browser blocked the print window. Allow pop-ups and try again.");
+   const codes=codesOf(order);
+   if(!codes.length)throw new Error("This order has no logbook codes to print.");
    const names=String(order.logbook_name||"").split("|").map(value=>value.trim());
-   const match=names.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
-   const logbookName=match?match.slice(code.length+3).trim():(codesOf(order).length===1?order.logbook_name:code);
-   const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
-   try{const response=await fetch(sourceUrl);if(!response.ok)throw new Error("Could not generate the PDF for "+code+".");
-    const bytes=await response.arrayBuffer();const pdf=await PDFLib.PDFDocument.load(bytes);
-    if(pdf.getPageCount()<1)throw new Error("The PDF for "+code+" is empty.");
-    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-    printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);printWindow.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);
-    notify("Print job opened: "+code+(copyNumber>1?" (copy "+copyNumber+")":""),"success");
-   }finally{URL.revokeObjectURL(sourceUrl);}
+   const combined=await PDFLib.PDFDocument.create();
+   for(const code of codes){
+    const match=names.find(value=>value.toUpperCase().startsWith(code.toUpperCase()+" - "));
+    const logbookName=match?match.slice(code.length+3).trim():(codes.length===1?order.logbook_name:code);
+    const sourceUrl=await generateOrderPDF({...order,logbook_code:code,logbook_name:logbookName});
+    try{
+     const response=await fetch(sourceUrl);
+     if(!response.ok)throw new Error("Could not generate the PDF for "+code+".");
+     const sourcePdf=await PDFLib.PDFDocument.load(await response.arrayBuffer());
+     if(sourcePdf.getPageCount()<1)throw new Error("The PDF for "+code+" is empty.");
+     const pages=await combined.copyPages(sourcePdf,sourcePdf.getPageIndices());
+     pages.forEach(page=>combined.addPage(page));
+    }finally{URL.revokeObjectURL(sourceUrl);}
+   }
+   const bytes=await combined.save();
+   if(combined.getPageCount()!==codes.length)throw new Error("The combined print file is incomplete. Please try again.");
+   const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+   printWindow.onload=()=>setTimeout(()=>printWindow.print(),700);
+   printWindow.location.href=url;
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   notify("Complete order opened for printing: "+codes.length+" logbook(s).","success");
   }catch(err){if(printWindow&&!printWindow.closed)printWindow.close();notify(err.message||"Printing failed.","error");}
   finally{setBusy(false);}
  };
@@ -108,8 +121,8 @@ export default function AdminPrintOrders() {
   <td data-label="Order"><strong>{o.order_number}</strong></td><td data-label="Student"><strong>{o.student_name||"—"}</strong><small>{tab==="instant"?(o.email||""):(o.matric_number||"")}</small></td>
   <td data-label="Logbook"><div className="logbook-cell">{groupedCodesOf(o).map(item=><span className="logbook-code" key={item.code}>{item.code}{item.quantity>1?" × "+item.quantity:""}</span>)}</div></td>
   {tab==="instant"?<><td data-label="Seller">{o.referrer_code||"—"}</td><td data-label="Amount">{money(o.amount)}</td><td data-label="Status">{o.status==="collected"?"Collected":"Paid"}</td><td><div className="actions">{o.status==="paid_instant"&&<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,instantCollect:true,title:"Mark as collected",message:"Confirm the buyer has received the logbook?"})}>Mark Collected</button>}{deleteButton(o)}</div></td></>:
-  tab==="completed"?<><td data-label="Printed by">{o.printed_by||"—"}</td><td data-label="Status">{o.status==="ready"?"Awaiting pickup":"Picked up"}</td><td><div className="actions">{o.status==="ready"&&<button className="btn btn-success btn-sm" onClick={()=>{setPickup(o);setMatric("");}}>Confirm Pickup</button>}{groupedCodesOf(o).flatMap(item=>Array.from({length:item.quantity},(_,index)=><button key={item.code+"-"+index} className="btn btn-outline btn-sm" disabled={busy} onClick={()=>doPrint(o,item.code,index+1)}>Reprint {item.code}{item.quantity>1?" #"+(index+1):""}</button>))}{deleteButton(o)}</div></td></>:
-  <><td data-label="Level / Group">{o.level||"—"} / {o.student_group||"—"}</td><td data-label="Date">{fmtDate(o.order_date)}</td><td><div className="actions">{tab==="new"&&<button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,start:true,title:"Start processing",message:"Move this order to Ready to Print?"})}>Start</button>}{tab==="processing"&&<>{groupedCodesOf(o).flatMap(item=>Array.from({length:item.quantity},(_,index)=><button key={item.code+"-"+index} className="btn btn-warning btn-sm" disabled={busy} onClick={()=>doPrint(o,item.code,index+1)}>Print {item.code}{item.quantity>1?" #"+(index+1):""}</button>))}<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,print:true,title:"Mark order ready",message:"After printing each logbook separately, mark this order ready and send the pickup email?"})}>Mark Ready & Notify</button></>}{deleteButton(o)}</div></td></>}
+  tab==="completed"?<><td data-label="Printed by">{o.printed_by||"—"}</td><td data-label="Status">{o.status==="ready"?"Awaiting pickup":"Picked up"}</td><td><div className="actions">{o.status==="ready"&&<button className="btn btn-success btn-sm" onClick={()=>{setPickup(o);setMatric("");}}>Confirm Pickup</button>}{codesOf(o).length>0&&<button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>doPrintAll(o)}>Reprint All ({codesOf(o).length})</button>}{deleteButton(o)}</div></td></>:
+  <><td data-label="Level / Group">{o.level||"—"} / {o.student_group||"—"}</td><td data-label="Date">{fmtDate(o.order_date)}</td><td><div className="actions">{tab==="new"&&<button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,start:true,title:"Start processing",message:"Move this order to Ready to Print?"})}>Start</button>}{tab==="processing"&&<>{codesOf(o).length>0&&<button className="btn btn-warning btn-sm" disabled={busy} onClick={()=>doPrintAll(o)}>Print All ({codesOf(o).length})</button>}<button className="btn btn-success btn-sm" disabled={busy} onClick={()=>setConfirm({order:o,print:true,title:"Mark order ready",message:"After printing each logbook separately, mark this order ready and send the pickup email?"})}>Mark Ready & Notify</button></>}{deleteButton(o)}</div></td></>}
  </tr>)}</tbody></table></div>;
  return <><style>{styles}{`
  .print-page{min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}.print-nav{display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;background:var(--card);border-bottom:1px solid var(--border)}.print-nav a{color:var(--primary);text-decoration:none;font-weight:700}.print-container{max-width:1200px;margin:auto;padding:2rem}.print-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.print-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.2rem 0}.print-tabs button{border:1px solid var(--border);background:var(--card);color:var(--text);padding:.7rem 1rem;border-radius:9px;cursor:pointer}.print-tabs button.active{background:var(--primary);color:white}.print-search{width:100%;max-width:420px;padding:.75rem;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)}.print-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;padding:1rem}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-size:.8rem}td small{display:block;color:var(--muted)}.logbook-cell,.actions{display:flex;gap:.35rem;flex-wrap:wrap}.logbook-code{background:var(--primary-light);color:var(--primary-dark);border-radius:5px;padding:.2rem .4rem;font-size:.8rem}.btn{border:0;border-radius:7px;padding:.5rem .7rem;cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}.btn-primary{background:var(--primary);color:white}.btn-success{background:#15803d;color:white}.btn-warning{background:#d97706;color:white}.btn-danger{background:#dc2626;color:white}.btn-outline{border:1px solid var(--border);background:transparent;color:var(--text)}.btn-sm{font-size:.8rem}.empty-state{padding:2rem;text-align:center;color:var(--muted)}.seller-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;margin:1rem 0}.seller-card{padding:.8rem;border:1px solid var(--border);border-radius:9px}.overlay{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:1rem;z-index:999}.dialog{background:var(--card);color:var(--text);width:min(480px,100%);padding:1.3rem;border-radius:12px}.dialog input{width:100%;padding:.7rem;margin:.5rem 0 1rem;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text)}.toast{position:fixed;right:1rem;top:1rem;z-index:1001;padding:.8rem 1rem;border-radius:8px;background:var(--card);box-shadow:0 4px 18px #0002;border:1px solid var(--border)}.toast.error{border-color:#dc2626}.toast.success{border-color:#15803d}@media(max-width:700px){.print-container{padding:1rem}.print-nav{padding:1rem}.print-card{padding:.5rem}th,td{padding:.55rem;font-size:.82rem}}`}</style>
