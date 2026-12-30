@@ -44,7 +44,7 @@ export default function StudentLogbookCheckout(){
         catch(error){console.error("Payment confirmation error:",error);const saved={order,reference:payment.reference,itemsCount:unitCount};sessionStorage.setItem("pendingLogbookPayment",JSON.stringify(saved));setPending(saved);setToast({message:"Payment was received but confirmation is still pending. Do not pay again; use Retry Confirmation.",type:"error"});}
         finally{setBusy(false);}
         })();
-      },onCancel:function(){setBusy(false);setToast({message:"Payment cancelled. Your pending order has not been paid.",type:"warning"});}});
+      },onCancel:function(){setBusy(false);setToast({message:"Payment cancelled. Your pending order has not been paid.",type:"warning"});},onError:function(error){console.error("Paystack checkout error:",error);setBusy(false);setToast({message:error?.message||"Paystack could not open the payment window. Please try again.",type:"error"});}});
       
     }catch(error){console.error("Order creation error:",error);setToast({message:"Failed to create order: "+(error.message||"Unknown error"),type:"error"});setBusy(false);}
   };
