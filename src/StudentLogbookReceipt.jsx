@@ -33,6 +33,7 @@ const timeValue = value => {
 };
 
 export default function StudentLogbookReceipt() {
+  const { isAdmin, adminRole } = useCourseMateAdminSession();
   const [state,setState] = useState({status:"loading",message:"Verifying your payment...",order:null});
   const [lookupId,setLookupId] = useState("");
   const [lookupEmail,setLookupEmail] = useState("");
