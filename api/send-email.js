@@ -76,13 +76,27 @@ if (req.method === 'OPTIONS') return res.status(204).end();
                 .eq('order_number', orderNumber).maybeSingle();
             if (!order || !['processing', 'ready'].includes(order.status) || !validEmail(order.email)) return res.status(404).json({ error: 'Order is not in the print-ready workflow or has no valid buyer email.' });
             const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').slice(0, 200);
-            await mailer.sendMail({
-                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
-                subject: 'Logbook Ready for Pickup - ' + order.order_number,
-                text: 'Your logbook is ready for pickup at ' + location + '. Order: ' + order.order_number,
-                html: '<h2>Your Logbook is Ready</h2><p>Hello ' + escapeHtml(order.student_name || 'Student') + ', your logbook is ready for pickup.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Pickup location:</b> ' + escapeHtml(location) + '</p>'
+            const codes = String(order.logbook_code || '').split(',').map(value => value.trim()).filter(Boolean);
+            const names = String(order.logbook_name || '').split('|').map(value => value.trim()).filter(Boolean);
+            const logbookLines = codes.map(code => {
+                const matchingName = names.find(value => value.toUpperCase().startsWith(code.toUpperCase() + ' - '));
+                return matchingName || code;
             });
-            return res.status(200).json({ success: true, type: 'ready_for_pickup' });
+            const logbookText = logbookLines.length ? logbookLines.join('\n') : 'Your purchased logbooks';
+            const logbookHtml = logbookLines.length
+                ? '<ul>' + logbookLines.map(value => '<li>' + escapeHtml(value) + '</li>').join('') + '</ul>'
+                : '<p>Your purchased logbooks</p>';
+            const info = await mailer.sendMail({
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                subject: 'Logbooks Ready for Pickup - ' + order.order_number,
+                text: 'Hello ' + (order.student_name || 'Student') + ', your logbooks are ready for pickup.\nOrder: ' + order.order_number + '\nLogbooks:\n' + logbookText + '\nPickup location: ' + location,
+                html: '<h2>Your Logbooks Are Ready</h2><p>Hello ' + escapeHtml(order.student_name || 'Student') + ', your logbooks are ready for pickup.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '</p>' + logbookHtml + '<p><b>Pickup location:</b> ' + escapeHtml(location) + '</p>'
+            });
+            console.info('Pickup notification accepted by SMTP', { order_number: order.order_number, messageId: info.messageId, accepted: info.accepted, rejected: info.rejected });
+            if (!info.accepted || !info.accepted.some(address => address.toLowerCase() === order.email.toLowerCase())) {
+                throw new Error('The email provider did not accept the customer email address.');
+            }
+            return res.status(200).json({ success: true, type: 'ready_for_pickup', messageId: info.messageId });
         }
 
         if (body.type === 'instant_sale') {
