@@ -199,10 +199,10 @@
         </div>
 
         <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('new')"><i class="fas fa-inbox"></i> New Orders <span class="count" id="countNew">0</span></button>
-            <button class="tab-btn" onclick="switchTab('processing')"><i class="fas fa-cog"></i> Ready to Print <span class="count" id="countProcessing">0</span></button>
-            <button class="tab-btn" onclick="switchTab('instant')"><i class="fas fa-bolt"></i> Instant Sales <span class="count" id="countInstant">0</span></button>
-            <button class="tab-btn" onclick="switchTab('completed')"><i class="fas fa-check-circle"></i> Completed <span class="count" id="countCompleted">0</span></button>
+            <button class="tab-btn active" data-tab="new" onclick="switchTab('new')"><i class="fas fa-inbox"></i> New Orders <span class="count" id="countNew">0</span></button>
+            <button class="tab-btn" data-tab="processing" onclick="switchTab('processing')"><i class="fas fa-cog"></i> Ready to Print <span class="count" id="countProcessing">0</span></button>
+            <button class="tab-btn" data-tab="instant" onclick="switchTab('instant')"><i class="fas fa-bolt"></i> Instant Sales <span class="count" id="countInstant">0</span></button>
+            <button class="tab-btn" data-tab="completed" onclick="switchTab('completed')"><i class="fas fa-check-circle"></i> Completed <span class="count" id="countCompleted">0</span></button>
         </div>
 
         <div class="card">
@@ -327,12 +327,20 @@
         }
 
         function switchTab(tab) {
-            document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
-            document.querySelectorAll('.tab-pane').forEach(function(p) { p.classList.remove('active'); });
-            if (tab === 'new') { document.querySelector('.tab-btn:nth-child(1)').classList.add('active'); document.getElementById('paneNew').classList.add('active'); }
-            else if (tab === 'processing') { document.querySelector('.tab-btn:nth-child(2)').classList.add('active'); document.getElementById('paneProcessing').classList.add('active'); }
-            else if (tab === 'instant') { document.querySelector('.tab-btn:nth-child(3)').classList.add('active'); document.getElementById('paneInstant').classList.add('active'); }
-            else { document.querySelector('.tab-btn:nth-child(4)').classList.add('active'); document.getElementById('paneCompleted').classList.add('active'); }
+            var panes = {
+                new: 'paneNew',
+                processing: 'paneProcessing',
+                instant: 'paneInstant',
+                completed: 'paneCompleted'
+            };
+            if (!panes[tab]) return;
+            document.querySelectorAll('.tab-btn').forEach(function(button) {
+                button.classList.toggle('active', button.dataset.tab === tab);
+                button.setAttribute('aria-selected', button.dataset.tab === tab ? 'true' : 'false');
+            });
+            document.querySelectorAll('.tab-pane').forEach(function(pane) {
+                pane.classList.toggle('active', pane.id === panes[tab]);
+            });
             applySearch();
         }
 
@@ -533,12 +541,24 @@
         // ACTIONS
         // ============================================================
         function startProcessing(orderNumber) {
-            showModal('Start Processing', 'Move to "Ready to Print"?', async function() {
+            showModal('Start Processing', 'Move this order from New Orders to Ready to Print?', async function() {
+                var confirmButton = document.getElementById('modalConfirmBtn');
+                confirmButton.disabled = true;
                 closeModal();
-                var r = await supabaseClient.from('logbook_orders').update({ status: 'processing' }).eq('order_number', orderNumber);
-                if (r.error) { showToast('Failed.', 'error'); return; }
-                showToast('Order moved.', 'success');
-                loadAll();
+                var r = await supabaseClient.from('logbook_orders')
+                    .update({ status: 'processing' })
+                    .eq('order_number', orderNumber)
+                    .eq('status', 'accepted')
+                    .select('order_number')
+                    .maybeSingle();
+                if (r.error || !r.data) {
+                    showToast('The order could not be moved. It may already have changed status. Refresh and check Ready to Print.', 'warning');
+                    await Promise.all([loadNewOrders(), loadProcessingOrders()]);
+                    return;
+                }
+                await Promise.all([loadNewOrders(), loadProcessingOrders()]);
+                switchTab('processing');
+                showToast('Order moved to Ready to Print.', 'success');
             });
         }
 
