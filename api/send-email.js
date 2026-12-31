@@ -51,6 +51,7 @@ module.exports = async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
 
     const body = req.body || {};
+    let authorizedPickupAdmin = false;
     try {
         const mailer = nodemailer.createTransport({
             service: 'gmail',
@@ -131,6 +132,7 @@ module.exports = async function handler(req, res) {
 
         if (body.type === 'ready_for_pickup') {
             if (!await requireAdmin(req, supabase)) return res.status(403).json({ error: 'Administrator access required.' });
+            authorizedPickupAdmin = true;
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
             const { data: order } = await supabase.from('logbook_orders')
@@ -254,7 +256,31 @@ module.exports = async function handler(req, res) {
         }
         return res.status(400).json({ error: 'Invalid email type.' });
     } catch (error) {
-        console.error('CourseMate email operation failed:', error);
+        const code = String(error && error.code || 'UNKNOWN');
+        const responseCode = Number(error && error.responseCode || 0) || null;
+        const category = code === 'EAUTH' || responseCode === 535 ? 'SMTP_AUTH_FAILED' :
+            code === 'ETIMEDOUT' || code === 'ESOCKET' ? 'SMTP_CONNECTION_FAILED' :
+            code === 'ENOTFOUND' || code === 'EAI_AGAIN' ? 'SMTP_DNS_FAILED' :
+            error && error.name === 'PostgrestError' ? 'DATABASE_OPERATION_FAILED' : 'EMAIL_OPERATION_FAILED';
+        console.error('CourseMate email operation failed', {
+            type: String(body.type || 'unknown'),
+            category,
+            code,
+            command: String(error && error.command || '').slice(0, 80),
+            responseCode,
+            message: String(error && error.message || 'Unknown error').slice(0, 500)
+        });
+        if (body.type === 'ready_for_pickup' && authorizedPickupAdmin) {
+            const messages = {
+                SMTP_AUTH_FAILED: 'Gmail rejected the configured sign-in credentials. The App Password is present in Vercel, but Gmail did not accept it for this request.',
+                SMTP_CONNECTION_FAILED: 'The email service could not establish a connection to Gmail. Please retry later.',
+                SMTP_DNS_FAILED: 'The email service could not resolve Gmail. Please retry later.'
+            };
+            return res.status(500).json({
+                error: messages[category] || 'Pickup email could not be sent. Diagnostic category: ' + category + '.',
+                diagnosticCode: category
+            });
+        }
         return res.status(500).json({ error: 'Email operation failed.' });
     }
 };
