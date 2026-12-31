@@ -12,6 +12,18 @@ function escapeHtml(value) {
 function validEmail(value) {
     return typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
+function getOrderLogbooks(order) {
+    const codes = String(order.logbook_code || '').split(',').map(value => value.trim()).filter(Boolean);
+    const names = String(order.logbook_name || '').split('|').map(value => value.trim()).filter(Boolean);
+    return codes.map((code, index) => {
+        const candidate = names[index] || '';
+        const name = candidate.toUpperCase().startsWith(code.toUpperCase())
+            ? candidate.slice(code.length).replace(/^\\s*[-–:]\\s*/, '').trim()
+            : candidate;
+        return { code, name: name || candidate || code };
+    });
+}
+
 function createAdminClient() {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
