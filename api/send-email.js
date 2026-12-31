@@ -17,9 +17,11 @@ function getOrderLogbooks(order) {
     const names = String(order.logbook_name || '').split('|').map(value => value.trim()).filter(Boolean);
     return codes.map((code, index) => {
         const candidate = names[index] || '';
-        const name = candidate.toUpperCase().startsWith(code.toUpperCase())
-            ? candidate.slice(code.length).replace(/^\\s*[-–:]\\s*/, '').trim()
-            : candidate;
+        let name = candidate;
+        if (candidate.toUpperCase().startsWith(code.toUpperCase())) {
+            name = candidate.slice(code.length).trim();
+            if (name.startsWith('-') || name.startsWith('–') || name.startsWith(':')) name = name.slice(1).trim();
+        }
         return { code, name: name || candidate || code };
     });
 }
