@@ -137,12 +137,70 @@ module.exports = async function handler(req, res) {
                 .select('order_number,email,student_name,logbook_code,logbook_name,status')
                 .eq('order_number', orderNumber).maybeSingle();
             if (!order || order.status !== 'ready' || !validEmail(order.email)) return res.status(404).json({ error: 'Ready order not found.' });
-            const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').slice(0, 200);
+            const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').trim().slice(0, 200);
+            const readyAt = new Date();
+            const availableUntil = new Date(readyAt.getTime() + (7 * 24 * 60 * 60 * 1000));
+            const dateOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' };
+            const readyFromText = new Intl.DateTimeFormat('en-NG', dateOptions).format(readyAt);
+            const availableUntilText = new Intl.DateTimeFormat('en-NG', dateOptions).format(availableUntil);
+            const safeName = escapeHtml(order.student_name || 'Student');
+            const safeOrderNumber = escapeHtml(order.order_number);
+            const safeLocation = escapeHtml(location);
+            const items = getOrderLogbooks(order);
+            const itemRows = items.map(item =>
+                '<tr><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#008751;font-weight:700;white-space:nowrap;">' + escapeHtml(item.code) +
+                '</td><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#374151;">' + escapeHtml(item.name) + '</td></tr>'
+            ).join('');
+            const itemText = items.map(item => item.code + ' - ' + item.name).join(String.fromCharCode(10));
             await mailer.sendMail({
-                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>',
+                to: order.email,
                 subject: 'Logbook Ready for Pickup - ' + order.order_number,
-                text: 'Your logbook is ready for pickup at ' + location + '. Order: ' + order.order_number,
-                html: '<h2>Your Logbook is Ready</h2><p>Hello ' + escapeHtml(order.student_name || 'Student') + ', your logbook is ready for pickup.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Pickup location:</b> ' + escapeHtml(location) + '</p>'
+                text: [
+                    'Hello ' + (order.student_name || 'Student') + ',',
+                    '',
+                    'Good news! Your logbook has been printed and is now ready for pickup. You can come pick it up starting today.',
+                    '',
+                    'Order Number: ' + order.order_number,
+                    'Logbook(s):',
+                    itemText,
+                    'Pickup Location: ' + location,
+                    'Ready From: ' + readyFromText,
+                    'Available Until: ' + availableUntilText,
+                    '',
+                    'Please bring:',
+                    'Your Matric Number',
+                    'This Order Number: ' + order.order_number,
+                    '',
+                    'If you are unable to pick up your logbook within 7 days, please reply to this email or use the feedback form on the CourseMate website.',
+                    '',
+                    'Best regards,',
+                    'CourseMate Team',
+                    '',
+                    'This is an automated message. Please do not share your order details with anyone.'
+                ].join(String.fromCharCode(10)),
+                html: '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;color:#333;">' +
+                    '<div style="background:#008751;padding:22px;text-align:center;"><h1 style="color:#fff;margin:0;font-size:21px;">Your Logbook is Ready</h1></div>' +
+                    '<div style="padding:24px;">' +
+                    '<p style="font-size:15px;">Hello <strong>' + safeName + '</strong>,</p>' +
+                    '<p style="color:#4b5563;font-size:15px;line-height:1.7;">Good news! Your logbook has been printed and is now ready for pickup. You can come pick it up starting today.</p>' +
+                    '<div style="background:#f9fafb;border-radius:8px;padding:16px;margin:20px 0;border-left:4px solid #008751;">' +
+                    '<p style="margin:5px 0;font-size:14px;"><strong>Order Number:</strong> ' + safeOrderNumber + '</p>' +
+                    '<p style="margin:12px 0 7px;font-size:14px;"><strong>Logbook(s):</strong></p>' +
+                    '<table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;">' + itemRows + '</table>' +
+                    '<p style="margin:14px 0 5px;font-size:14px;"><strong>Pickup Location:</strong> ' + safeLocation + '</p>' +
+                    '<p style="margin:5px 0;font-size:14px;"><strong>Ready From:</strong> ' + readyFromText + '</p>' +
+                    '<p style="margin:5px 0;font-size:14px;"><strong>Available Until:</strong> ' + availableUntilText + '</p>' +
+                    '</div>' +
+                    '<div style="background:#ecfdf5;border-radius:8px;padding:16px;margin:20px 0;">' +
+                    '<p style="font-size:14px;font-weight:700;margin:0 0 8px;color:#166534;">Please bring:</p>' +
+                    '<ul style="padding-left:20px;margin:0;color:#374151;font-size:14px;line-height:1.8;"><li>Your Matric Number</li><li>This Order Number: <strong>' + safeOrderNumber + '</strong></li></ul>' +
+                    '</div>' +
+                    '<p style="font-size:14px;color:#4b5563;line-height:1.7;">If you are unable to pick up your logbook within 7 days, please reply to this email or use the feedback form on the CourseMate website.</p>' +
+                    '<p style="color:#6b7280;font-size:14px;margin-top:28px;">Best regards,<br><strong>CourseMate Team</strong></p>' +
+                    '</div>' +
+                    '<div style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:13px 18px;text-align:center;color:#9ca3af;font-size:11px;line-height:1.5;">This is an automated message. Please do not share your order details with anyone.</div>' +
+                    '</div>'
             });
             return res.status(200).json({ success: true, type: 'ready_for_pickup' });
         }
