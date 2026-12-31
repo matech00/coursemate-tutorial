@@ -134,9 +134,10 @@ module.exports = async function handler(req, res) {
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
             const { data: order } = await supabase.from('logbook_orders')
-                .select('order_number,email,student_name,logbook_code,logbook_name,status')
+                .select('order_number,email,student_name,logbook_code,logbook_name,status,pickup_email_sent_at')
                 .eq('order_number', orderNumber).maybeSingle();
             if (!order || order.status !== 'ready' || !validEmail(order.email)) return res.status(404).json({ error: 'Ready order not found.' });
+            if (order.pickup_email_sent_at) return res.status(200).json({ success: true, type: 'ready_for_pickup', alreadySent: true });
             const location = String(body.pickup_location || 'NOUN Ikorodu Study Centre').trim().slice(0, 200);
             const readyAt = new Date();
             const availableUntil = new Date(readyAt.getTime() + (7 * 24 * 60 * 60 * 1000));
@@ -202,7 +203,12 @@ module.exports = async function handler(req, res) {
                     '<div style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:13px 18px;text-align:center;color:#9ca3af;font-size:11px;line-height:1.5;">This is an automated message. Please do not share your order details with anyone.</div>' +
                     '</div>'
             });
-            return res.status(200).json({ success: true, type: 'ready_for_pickup' });
+            const sentAt = new Date().toISOString();
+            const { error: stampError } = await supabase.from('logbook_orders')
+                .update({ pickup_email_sent_at: sentAt })
+                .eq('order_number', orderNumber).is('pickup_email_sent_at', null);
+            if (stampError) console.error('Pickup email was sent but sent timestamp could not be saved:', stampError);
+            return res.status(200).json({ success: true, type: 'ready_for_pickup', sent: true });
         }
 
         if (body.type === 'instant_sale') {
