@@ -542,8 +542,6 @@
         // ============================================================
         function startProcessing(orderNumber) {
             showModal('Start Processing', 'Move this order from New Orders to Ready to Print?', async function() {
-                var confirmButton = document.getElementById('modalConfirmBtn');
-                confirmButton.disabled = true;
                 closeModal();
                 var r = await supabaseClient.from('logbook_orders')
                     .update({ status: 'processing' })
