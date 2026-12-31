@@ -377,7 +377,7 @@
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
                     '<td data-label="Level">' + escapeHtml(o.level) + ' | ' + escapeHtml(o.student_group) + '</td>' +
                     '<td data-label="Date">' + formatDate(o.order_date) + '</td>' +
-                    '<td data-label="Action"><div style="display:flex; gap:0.4rem; justify-content:flex-end;"><button class="btn btn-warning btn-sm" onclick="printOrderPDF(&quot;' + o.order_number + '&quot;)"><i class="fas fa-print"></i> Print All</button><button class="btn btn-success btn-sm" onclick="markOrderReady(&quot;' + o.order_number + '&quot;)"><i class="fas fa-check"></i> Mark Ready & Notify</button>' + deleteBtnHTML(o) + '</div></td></tr>';
+                    '<td data-label="Action"><div style="display:flex; gap:0.4rem; justify-content:flex-end;"><button class="btn btn-warning btn-sm" onclick="printOrderPDF(&quot;' + o.order_number + '&quot;)"><i class="fas fa-print"></i> Print All</button><button class="btn btn-outline btn-sm" onclick="printOneLogbook(&quot;' + o.order_number + '&quot;)"><i class="fas fa-file-pdf"></i> Print One</button><button class="btn btn-success btn-sm" onclick="markOrderReady(&quot;' + o.order_number + '&quot;)"><i class="fas fa-check"></i> Mark Ready & Notify</button>' + deleteBtnHTML(o) + '</div></td></tr>';
             });
             document.getElementById('paneProcessing').innerHTML = html + '</tbody></table>';
             applySearch();
@@ -536,6 +536,12 @@
                 printWindow.close();
                 showToast(error.message || 'PDF generation failed.', 'error');
             }
+        }
+
+        function printOneLogbook(orderNumber) {
+            var code = window.prompt('Enter the course code to print individually (for example, BIO191 or CIT104):');
+            if (!code || !code.trim()) return;
+            printOrderPDF(orderNumber, code.trim().toUpperCase());
         }
 
         async function markOrderReady(orderNumber) {
