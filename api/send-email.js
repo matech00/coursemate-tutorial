@@ -91,14 +91,14 @@ module.exports = async function handler(req, res) {
                 '<tr><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#008751;font-weight:700;white-space:nowrap;">' + escapeHtml(item.code) +
                 '</td><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#374151;">' + escapeHtml(item.name) + '</td></tr>'
             ).join('');
-            const itemText = items.map(item => item.code + ' - ' + item.name).join('\\n');
+            const itemText = items.map(item => item.code + ' - ' + item.name).join(String.fromCharCode(10));
             const amountText = '₦' + Number(order.amount || 0).toLocaleString('en-NG');
 
             await mailer.sendMail({
                 from: '"CourseMate Logbook" <coursematetutorial@gmail.com>',
                 to: order.email,
                 subject: 'Order Received - ' + order.order_number,
-                text: 'Hello ' + (order.student_name || 'Student') + ',\\nThank you for your order. We have received your request and are preparing your logbook.\\n\\nOrder Number: ' + order.order_number + '\\nLogbooks:\\n' + itemText + '\\nAmount Paid: ' + amountText + '\\n\\nWhat’s next? Your logbook will be ready for pickup within 48 hours. We will send you another email when it is ready.\\n\\nBest regards,\\nCourseMate Team',
+                text: ['Hello ' + (order.student_name || 'Student') + ',', 'Thank you for your order. We have received your request and are preparing your logbook.', '', 'Order Number: ' + order.order_number, 'Logbooks:', itemText, 'Amount Paid: ' + amountText, '', 'What’s next? Your logbook will be ready for pickup within 48 hours. We will send you another email when it is ready.', '', 'Best regards,', 'CourseMate Team'].join(String.fromCharCode(10)),
                 html: '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;color:#333;">' +
                     '<div style="background:#008751;padding:22px;text-align:center;"><h1 style="color:#fff;margin:0;font-size:21px;">Order Received</h1></div>' +
                     '<div style="padding:25px;">' +
