@@ -554,8 +554,9 @@
 
                 var updated = await supabaseClient.from('logbook_orders')
                     .update({ status: 'ready', printed_by: CURRENT_ADMIN_EMAIL, printed_at: new Date().toISOString(), print_count: (order.print_count || 0) + 1 })
-                    .eq('order_number', orderNumber).eq('status', 'processing');
-                if (updated.error) { showToast('Could not update order status.', 'error'); return; }
+                    .eq('order_number', orderNumber).eq('status', 'processing')
+                    .select('order_number').maybeSingle();
+                if (updated.error || !updated.data) { showToast('Order status changed elsewhere or could not be updated. Refresh the queue.', 'warning'); return; }
 
                 try {
                     var sessionResult = await supabaseClient.auth.getSession();
