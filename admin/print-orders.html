@@ -771,7 +771,7 @@
             drawCentered(page, 'LABORATORY MANUAL', 640, 13, bold, black);
             var bioCode = String(order.logbook_code || 'BIO107').toUpperCase();
             var bioTitle = order.logbook_name || (bioCode === 'BIO191' ? 'Biology Practical Logbook' : 'GENERAL BIOLOGY PRACTICAL I');
-            drawCentered(page, 'COURSE CODE: ' + bioCode.replace(/([A-Z]+)(\\d+)/, '$1 $2'), 605, 11, bold, black);
+            drawCentered(page, 'COURSE CODE: ' + bioCode.slice(0, 3) + ' ' + bioCode.slice(3), 605, 11, bold, black);
             drawCentered(page, 'COURSE TITLE: ' + cap(bioTitle), 575, 11, bold, black);
             var labelX = 60; var lineStartX = 175; var lineEndX = 535; var startY = 500; var step = 42;
             var fields = [
