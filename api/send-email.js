@@ -78,7 +78,8 @@ module.exports = async function handler(req, res) {
 
         if (body.type === 'order_received') {
             // Only the payment-verification API may request this receipt.
-            const internalToken = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+            const authorization = String(req.headers.authorization || '');
+            const internalToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
             if (!internalToken || internalToken !== process.env.SUPABASE_SERVICE_ROLE_KEY) {
                 return res.status(403).json({ error: 'Internal service authorization required.' });
             }
