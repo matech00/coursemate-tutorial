@@ -33,12 +33,15 @@ function createAdminClient() {
     return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 async function requireAdmin(req, supabase) {
-    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
-    if (!match) return false;
-    const { data: { user }, error } = await supabase.auth.getUser(match[1]);
-    if (error || !user) return false;
-    const { data: admin } = await supabase.from('admins').select('role').eq('user_id', user.id).maybeSingle();
-    return !!admin && ['admin', 'super_admin'].includes(admin.role);
+    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    if (!match) return { ok: false, reason: 'AUTH_HEADER_MISSING' };
+    const { data: { user }, error: authError } = await supabase.auth.getUser(match[1]);
+    if (authError || !user) return { ok: false, reason: 'USER_TOKEN_REJECTED', authCode: authError && authError.code || null };
+    const { data: admin, error: adminError } = await supabase.from('admins').select('role').eq('user_id', user.id).maybeSingle();
+    if (adminError) return { ok: false, reason: 'ADMIN_LOOKUP_FAILED', dbCode: adminError.code || null };
+    if (!admin) return { ok: false, reason: 'ADMIN_RECORD_NOT_FOUND' };
+    if (!['admin', 'super_admin'].includes(admin.role)) return { ok: false, reason: 'ADMIN_ROLE_NOT_ALLOWED' };
+    return { ok: true };
 }
 
 module.exports = async function handler(req, res) {
@@ -131,7 +134,18 @@ module.exports = async function handler(req, res) {
         }
 
         if (body.type === 'ready_for_pickup') {
-            if (!await requireAdmin(req, supabase)) return res.status(403).json({ error: 'Administrator access required.' });
+            const adminCheck = await requireAdmin(req, supabase);
+            if (!adminCheck.ok) {
+                console.error('Pickup email administrator authorization failed', {
+                    reason: adminCheck.reason,
+                    authCode: adminCheck.authCode || null,
+                    dbCode: adminCheck.dbCode || null
+                });
+                return res.status(403).json({
+                    error: 'Administrator access required.',
+                    diagnosticCode: adminCheck.reason
+                });
+            }
             authorizedPickupAdmin = true;
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
