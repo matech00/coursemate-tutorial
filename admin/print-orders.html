@@ -434,7 +434,7 @@
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
                     '<td data-label="Printed By">' + escapeHtml(o.printed_by || '---') + '</td>' +
                     '<td data-label="Email">' + emailStatus + '</td>' +
-                    '<td data-label="Action"><div class="action-buttons">' + emailButton + '<button class="btn btn-success btn-sm" onclick="openPickupModal(\'' + o.order_number + '\', \'' + escapeHtml(o.student_name).replace(/'/g, "\\\\'") + '\', \'' + escapeHtml(o.matric_number).replace(/'/g, "\\\\'") + '\')"><i class="fas fa-box-open"></i> Confirm Pickup</button>' + deleteBtnHTML(o) + '</div></td></tr>';
+                    '<td data-label="Action"><div class="action-buttons">' + emailButton + '<button class="btn btn-success btn-sm" onclick="openPickupModal(\'' + o.order_number + '\', \'' + escapeHtml(o.student_name).replace(/'/g, "\\'") + '\', \'' + escapeHtml(o.matric_number).replace(/'/g, "\\\\'") + '\')"><i class="fas fa-box-open"></i> Confirm Pickup</button>' + deleteBtnHTML(o) + '</div></td></tr>';
             });
             document.getElementById('paneAwaiting').innerHTML = html + '</tbody></table>';
             applySearch();
@@ -667,8 +667,8 @@
             if (!pickupOrderData) return;
             var typed = document.getElementById('verifyMatric').value.trim();
             if (typed.toLowerCase() !== pickupOrderData.matricNumber.toLowerCase()) { showToast('Matric mismatch.', 'error'); return; }
-            var r = await supabaseClient.from('logbook_orders').update({ status: 'picked_up', picked_up_at: new Date().toISOString(), picked_up_by: CURRENT_ADMIN_EMAIL }).eq('order_number', pickupOrderData.orderNumber);
-            if (r.error) { showToast('Failed.', 'error'); return; }
+            var r = await supabaseClient.from('logbook_orders').update({ status: 'picked_up', picked_up_at: new Date().toISOString(), picked_up_by: CURRENT_ADMIN_EMAIL }).eq('order_number', pickupOrderData.orderNumber).eq('status', 'ready').select('order_number').maybeSingle();
+            if (r.error || !r.data) { showToast('Pickup could not be confirmed. The order may have changed status; refresh and check again.', 'warning'); return; }
             showToast('Pickup confirmed.', 'success');
             closePickupModal();
             loadAll();
