@@ -201,7 +201,6 @@
         <div class="tabs">
             <button class="tab-btn active" data-tab="new" onclick="switchTab('new')"><i class="fas fa-inbox"></i> New Orders <span class="count" id="countNew">0</span></button>
             <button class="tab-btn" data-tab="processing" onclick="switchTab('processing')"><i class="fas fa-cog"></i> Ready to Print <span class="count" id="countProcessing">0</span></button>
-            <button class="tab-btn" data-tab="awaiting" onclick="switchTab('awaiting')"><i class="fas fa-box"></i> Awaiting Pickup <span class="count" id="countAwaiting">0</span></button>
             <button class="tab-btn" data-tab="instant" onclick="switchTab('instant')"><i class="fas fa-bolt"></i> Instant Sales <span class="count" id="countInstant">0</span></button>
             <button class="tab-btn" data-tab="completed" onclick="switchTab('completed')"><i class="fas fa-check-circle"></i> Completed <span class="count" id="countCompleted">0</span></button>
         </div>
@@ -209,7 +208,6 @@
         <div class="card">
             <div id="paneNew" class="tab-pane active"><div class="loading-state"><div class="spinner"></div><p style="margin-top: 1rem;">Loading...</p></div></div>
             <div id="paneProcessing" class="tab-pane"><div class="loading-state"><div class="spinner"></div><p style="margin-top: 1rem;">Loading...</p></div></div>
-            <div id="paneAwaiting" class="tab-pane"><div class="loading-state"><div class="spinner"></div><p style="margin-top: 1rem;">Loading...</p></div></div>
             <div id="paneInstant" class="tab-pane">
                 <div class="sellers-perf-card" id="sellersPerfCard" style="margin: 1rem;">
                     <div class="card-title"><i class="fas fa-chart-bar"></i> Sales per Seller</div>
@@ -332,7 +330,6 @@
             var panes = {
                 new: 'paneNew',
                 processing: 'paneProcessing',
-                awaiting: 'paneAwaiting',
                 instant: 'paneInstant',
                 completed: 'paneCompleted'
             };
@@ -387,7 +384,7 @@
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
                     '<td data-label="Level">' + escapeHtml(o.level) + ' | ' + escapeHtml(o.student_group) + '</td>' +
                     '<td data-label="Date">' + formatDate(o.order_date) + '</td>' +
-                    '<td data-label="Action"><div style="display:flex; gap:0.4rem; justify-content:flex-end;"><button class="btn btn-primary btn-sm" onclick="startProcessing(\'' + o.order_number + '\')"><i class="fas fa-play"></i> Start</button>' + deleteBtnHTML(o) + '</div></td></tr>';
+                    '<td data-label="Action"><div class="action-buttons"><button class="btn btn-primary btn-sm" onclick="startProcessing(\'' + o.order_number + '\')"><i class="fas fa-play"></i> Start</button>' + deleteBtnHTML(o) + '</div></td></tr>';
             });
             document.getElementById('paneNew').innerHTML = html + '</tbody></table>';
             applySearch();
@@ -409,7 +406,7 @@
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
                     '<td data-label="Level">' + escapeHtml(o.level) + ' | ' + escapeHtml(o.student_group) + '</td>' +
                     '<td data-label="Date">' + formatDate(o.order_date) + '</td>' +
-                    '<td data-label="Action"><div class="action-buttons"><button class="btn btn-warning btn-sm" onclick="printOrderPDF(&quot;' + o.order_number + '&quot;)"><i class="fas fa-print"></i> Print All Logbooks</button><button class="btn btn-outline btn-sm" onclick="printOneLogbook(&quot;' + o.order_number + '&quot;)"><i class="fas fa-file-pdf"></i> Print One Logbook</button><button class="btn btn-success btn-sm" onclick="markOrderPrinted(&quot;' + o.order_number + '&quot;)"><i class="fas fa-check"></i> Confirm Printing Complete</button>' + deleteBtnHTML(o) + '</div><span class="action-hint">Print the logbooks first. When physical printing is complete, confirm it here. The order will move to Awaiting Pickup; the Gmail notification is a separate action.</span></td></tr>';
+                    '<td data-label="Action"><div class="action-buttons"><button class="btn btn-warning btn-sm" onclick="printOrderPDF(&quot;' + o.order_number + '&quot;)"><i class="fas fa-print"></i> Print All Logbooks</button><button class="btn btn-outline btn-sm" onclick="printOneLogbook(&quot;' + o.order_number + '&quot;)"><i class="fas fa-file-pdf"></i> Print One Logbook</button><button class="btn btn-success btn-sm" onclick="markOrderReady(&quot;' + o.order_number + '&quot;)"><i class="fas fa-check"></i> Mark Ready &amp; Send Email</button>' + deleteBtnHTML(o) + '</div><span class="action-hint">After all physical logbooks are printed, select “Mark Ready &amp; Send Email” to mark the order ready and notify the student by Gmail.</span></td></tr>';
             });
             document.getElementById('paneProcessing').innerHTML = html + '</tbody></table>';
             applySearch();
@@ -542,7 +539,7 @@
         // COMPLETED
         // ============================================================
         async function loadCompletedOrders() {
-            var r = await supabaseClient.from('logbook_orders').select('*').eq('status', 'picked_up').order('picked_up_at', { ascending: false });
+            var r = await supabaseClient.from('logbook_orders').select('*').in('status', ['ready', 'picked_up']).order('picked_up_at', { ascending: false });
             if (r.error) { document.getElementById('paneCompleted').innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Failed.</p></div>'; return; }
             var orders = r.data || [];
             document.getElementById('countCompleted').textContent = orders.length;
@@ -611,8 +608,8 @@
             printOrderPDF(orderNumber, code.trim().toUpperCase());
         }
 
-        async function markOrderPrinted(orderNumber) {
-            showModal('Confirm Printing Complete', 'Confirm that all physical logbooks in this order have been printed. This will move the order to Awaiting Pickup. No email will be sent by this action.', async function() {
+        async function markOrderReady(orderNumber) {
+            showModal('Mark Ready & Send Email', 'Confirm that all physical logbooks in this order have been printed and are ready for pickup. The system will mark the order ready and send the student the pickup email.', async function() {
                 closeModal();
                 var result = await supabaseClient.from('logbook_orders').select('*').eq('order_number', orderNumber).single();
                 if (result.error || !result.data) { showToast('Order not found.', 'error'); return; }
@@ -623,15 +620,6 @@
                     .eq('order_number', orderNumber).eq('status', 'processing')
                     .select('order_number').maybeSingle();
                 if (updated.error || !updated.data) { showToast('Order status changed elsewhere or could not be updated. Refresh the queue.', 'warning'); return; }
-                await Promise.all([loadProcessingOrders(), loadAwaitingPickup()]);
-                switchTab('awaiting');
-                showToast('Printing confirmed. Order moved to Awaiting Pickup. No email has been sent.', 'success');
-            });
-        }
-
-        async function sendPickupEmail(orderNumber) {
-            showModal('Send Pickup Email', 'Send the student the Gmail notification that their printed logbook is ready for pickup?', async function() {
-                closeModal();
                 try {
                     var sessionResult = await supabaseClient.auth.getSession();
                     var accessToken = sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
@@ -639,16 +627,17 @@
                     var emailResponse = await fetch(API_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
-                        body: JSON.stringify({ type: 'ready_for_pickup', order_number: orderNumber, pickup_location: PICKUP_LOCATION })
+                        body: JSON.stringify({ type: 'ready_for_pickup', order_number: order.order_number, pickup_location: PICKUP_LOCATION })
                     });
                     var emailResult = await emailResponse.json().catch(function() { return {}; });
                     if (!emailResponse.ok) throw new Error(emailResult.error || 'Email service rejected the request.');
-                    showToast(emailResult.alreadySent ? 'Pickup email was already sent.' : 'Pickup email sent successfully.', 'success');
-                    await loadAwaitingPickup();
+                    showToast(emailResult.alreadySent ? 'Order marked ready. Pickup email was already sent.' : 'Order marked ready. Pickup email sent.', 'success');
                 } catch (error) {
                     console.error('Pickup email failed:', error);
-                    showToast('Pickup email failed: ' + (error.message || 'Unknown error'), 'warning');
+                    showToast('Order marked ready, but pickup email failed: ' + (error.message || 'Unknown error'), 'warning');
                 }
+                await loadAll();
+                switchTab('completed');
             });
         }
 
@@ -923,7 +912,7 @@
             window.location.href = '/admin/login.html';
         }
 
-        function loadAll() { loadNewOrders(); loadProcessingOrders(); loadAwaitingPickup(); loadInstantSales(); loadCompletedOrders(); }
+        function loadAll() { loadNewOrders(); loadProcessingOrders(); loadInstantSales(); loadCompletedOrders(); }
         document.addEventListener('DOMContentLoaded', async function() {
             var hasAdminAccess = await checkSuperAdmin();
             if (!hasAdminAccess) return;
