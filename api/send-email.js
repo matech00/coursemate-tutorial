@@ -69,11 +69,36 @@ module.exports = async function handler(req, res) {
                 .select('order_number,email,student_name,logbook_code,logbook_name,amount,status')
                 .eq('order_number', orderNumber).maybeSingle();
             if (!order || order.status !== 'accepted' || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
+
+            const items = getOrderLogbooks(order);
+            const safeName = escapeHtml(order.student_name || 'Student');
+            const safeOrderNumber = escapeHtml(order.order_number);
+            const itemRows = items.map(item =>
+                '<tr><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#008751;font-weight:700;white-space:nowrap;">' + escapeHtml(item.code) +
+                '</td><td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;color:#374151;">' + escapeHtml(item.name) + '</td></tr>'
+            ).join('');
+            const itemText = items.map(item => item.code + ' - ' + item.name).join('\\n');
+            const amountText = '₦' + Number(order.amount || 0).toLocaleString('en-NG');
+
             await mailer.sendMail({
-                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>', to: order.email,
+                from: '"CourseMate Logbook" <coursematetutorial@gmail.com>',
+                to: order.email,
                 subject: 'Order Received - ' + order.order_number,
-                text: 'Hello ' + (order.student_name || 'Student') + ', your logbook order ' + order.order_number + ' has been received.',
-                html: '<h2>Order Received</h2><p>Hello <b>' + escapeHtml(order.student_name || 'Student') + '</b>, we have received your logbook request.</p><p><b>Order:</b> ' + escapeHtml(order.order_number) + '<br><b>Logbook:</b> ' + escapeHtml(order.logbook_code || '') + ' - ' + escapeHtml(order.logbook_name || '') + '<br><b>Amount:</b> ₦' + Number(order.amount || 0).toLocaleString('en-NG') + '</p>'
+                text: 'Hello ' + (order.student_name || 'Student') + ',\\nThank you for your order. We have received your request and are preparing your logbook.\\n\\nOrder Number: ' + order.order_number + '\\nLogbooks:\\n' + itemText + '\\nAmount Paid: ' + amountText + '\\n\\nWhat’s next? Your logbook will be ready for pickup within 48 hours. We will send you another email when it is ready.\\n\\nBest regards,\\nCourseMate Team',
+                html: '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;color:#333;">' +
+                    '<div style="background:#008751;padding:22px;text-align:center;"><h1 style="color:#fff;margin:0;font-size:21px;">Order Received</h1></div>' +
+                    '<div style="padding:25px;">' +
+                    '<p style="font-size:15px;">Hello <strong>' + safeName + '</strong>,</p>' +
+                    '<p style="color:#4b5563;font-size:15px;line-height:1.7;">Thank you for your order. We have received your request and are preparing your logbook.</p>' +
+                    '<div style="background:#f9fafb;border-radius:8px;padding:16px;margin:20px 0;border-left:4px solid #008751;">' +
+                    '<p style="margin:5px 0;font-size:14px;"><strong>Order Number:</strong> ' + safeOrderNumber + '</p>' +
+                    '<p style="margin:12px 0 7px;font-size:14px;"><strong>Logbook(s):</strong></p>' +
+                    '<table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;">' + itemRows + '</table>' +
+                    '<p style="margin:14px 0 3px;font-size:14px;"><strong>Amount Paid:</strong> ' + amountText + '</p></div>' +
+                    '<div style="background:#fef3c7;border-radius:8px;padding:15px;margin:20px 0;">' +
+                    '<p style="margin:0;font-size:14px;color:#92400e;line-height:1.6;"><strong>What’s next?</strong><br>Your logbook will be ready for pickup within 48 hours. We will send you another email when it’s ready.</p></div>' +
+                    '<p style="color:#6b7280;font-size:14px;margin-top:30px;">Best regards,<br><strong>CourseMate Team</strong></p>' +
+                    '</div></div>'
             });
             return res.status(200).json({ success: true, type: 'order_received' });
         }
