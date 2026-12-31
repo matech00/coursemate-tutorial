@@ -284,15 +284,25 @@
         async function checkSuperAdmin() {
             try {
                 var { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-                if (userError || !user) { console.log('No logged in user.'); return; }
-                console.log('Logged in as:', user.email);
-                var r = await supabaseClient.from('admins').select('role').eq('user_id', user.id).single();
-                console.log('Role:', r.data?.role);
-                if (r.data && r.data.role === 'super_admin') {
-                    IS_SUPER_ADMIN = true;
-                    console.log('✅ Super admin mode enabled');
+                if (userError || !user) {
+                    showToast('Administrator session missing or expired. Please sign in again.', 'warning');
+                    window.location.href = '/login.html';
+                    return false;
                 }
-            } catch (e) { console.warn('Could not verify super admin status:', e); }
+                var roleResult = await supabaseClient.from('admins').select('role').eq('user_id', user.id).maybeSingle();
+                if (roleResult.error || !roleResult.data || !['admin', 'super_admin'].includes(roleResult.data.role)) {
+                    showToast('Administrator access is required.', 'error');
+                    window.location.href = '/login.html';
+                    return false;
+                }
+                IS_SUPER_ADMIN = roleResult.data.role === 'super_admin';
+                CURRENT_ADMIN_EMAIL = user.email || CURRENT_ADMIN_EMAIL;
+                return true;
+            } catch (error) {
+                console.error('Administrator access check failed:', error);
+                window.location.href = '/login.html';
+                return false;
+            }
         }
 
         function switchTab(tab) {
@@ -834,7 +844,8 @@
 
         function loadAll() { loadNewOrders(); loadProcessingOrders(); loadInstantSales(); loadCompletedOrders(); }
         document.addEventListener('DOMContentLoaded', async function() {
-            await checkSuperAdmin();
+            var hasAdminAccess = await checkSuperAdmin();
+            if (!hasAdminAccess) return;
             loadAll();
             setInterval(loadAll, 60000);
         });
