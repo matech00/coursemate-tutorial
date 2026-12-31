@@ -575,7 +575,8 @@
                 var statusLabel = STATUS_LABELS[o.status] || o.status;
                 var actionBtn = '';
                 if (o.status === 'ready') {
-                    var retryEmailBtn = o.pickup_email_sent_at ? '' : '<button class="btn btn-primary btn-sm" onclick="retryPickupEmail(&quot;' + o.order_number + '&quot;)"><i class="fas fa-envelope"></i> Retry Pickup Email</button>';
+                    var pickupTrackingStarted = o.printed_at && new Date(o.printed_at).getTime() >= Date.parse('2026-12-31T13:30:00Z');
+                    var retryEmailBtn = (!o.pickup_email_sent_at && pickupTrackingStarted) ? '<button class="btn btn-primary btn-sm" onclick="retryPickupEmail(&quot;' + o.order_number + '&quot;)"><i class="fas fa-envelope"></i> Retry Pickup Email</button>' : '';
                                     actionBtn = retryEmailBtn + '<button class="btn btn-success btn-sm" onclick="openPickupModal(\'' + o.order_number + '\', \'' + escapeHtml(o.student_name) + '\', \'' + escapeHtml(o.matric_number) + '\')"><i class="fas fa-box-open"></i> Confirm Pickup</button>';
                 } else actionBtn = '<button class="btn btn-outline btn-sm" onclick="reprint(\'' + o.order_number + '\')"><i class="fas fa-redo"></i> Re-print</button>';
                 html += '<tr><td data-label="Order"><strong>' + escapeHtml(o.order_number) + '</strong></td>' +
@@ -583,7 +584,7 @@
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
                     '<td data-label="Printed By">' + escapeHtml(o.printed_by || '---') + '</td>' +
                     '<td data-label="Status"><span class="badge ' + badgeClass + '">' + statusLabel + '</span></td>' +
-                    '<td data-label="Action"><div style="display:flex; gap:0.4rem; justify-content:flex-end;">' + actionBtn + deleteBtnHTML(o) + '</div></td></tr>';
+                    '<td data-label="Action"><div class="action-buttons">' + actionBtn + deleteBtnHTML(o) + '</div></td></tr>';
             });
             document.getElementById('paneCompleted').innerHTML = html + '</tbody></table>';
             applySearch();
