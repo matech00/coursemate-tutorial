@@ -3,6 +3,28 @@ const { createClient } = require('@supabase/supabase-js');
 const SITE_ORIGIN = 'https://coursemate-tutorial.vercel.app';
 const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+async function sendOrderReceivedEmail(orderNumber, serviceKey) {
+    try {
+        const response = await fetch(SITE_ORIGIN + '/api/send-email', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + serviceKey
+            },
+            body: JSON.stringify({ type: 'order_received', order_number: orderNumber })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+            console.error('Order receipt email was not sent:', result.error || response.status);
+            return false;
+        }
+        return true;
+    } catch (error) {
+        console.error('Order receipt email request failed:', error);
+        return false;
+    }
+}
+
 module.exports = async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', SITE_ORIGIN);
     res.setHeader('Vary', 'Origin');
@@ -30,7 +52,8 @@ module.exports = async function handler(req, res) {
             .eq('order_number', orderNumber).maybeSingle();
         if (orderError || !order || order.order_type !== 'normal') return res.status(404).json({ error: 'Order not found.' });
         if (order.status === 'accepted' && order.payment_reference === reference) {
-            return res.status(200).json({ success: true, alreadyProcessed: true, order_number: orderNumber });
+            const emailSent = await sendOrderReceivedEmail(orderNumber, key);
+            return res.status(200).json({ success: true, alreadyProcessed: true, emailSent, order_number: orderNumber });
         }
         if (order.status !== 'pending' || order.payment_reference) return res.status(409).json({ error: 'Order is not awaiting payment.' });
 
@@ -55,11 +78,13 @@ module.exports = async function handler(req, res) {
             const { data: existing } = await db.from('logbook_orders')
                 .select('order_number,status,payment_reference').eq('order_number', orderNumber).maybeSingle();
             if (existing?.status === 'accepted' && existing.payment_reference === reference) {
-                return res.status(200).json({ success: true, alreadyProcessed: true, order_number: orderNumber });
+                const emailSent = await sendOrderReceivedEmail(orderNumber, key);
+                return res.status(200).json({ success: true, alreadyProcessed: true, emailSent, order_number: orderNumber });
             }
             return res.status(409).json({ error: 'Payment was verified but order confirmation needs support.' });
         }
-        return res.status(200).json({ success: true, order_number: orderNumber });
+        const emailSent = await sendOrderReceivedEmail(orderNumber, key);
+        return res.status(200).json({ success: true, emailSent, emailPending: !emailSent, order_number: orderNumber });
     } catch (error) {
         console.error('Logbook payment verification failed:', error);
         return res.status(500).json({ error: 'Payment verification failed.' });
