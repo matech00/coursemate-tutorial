@@ -250,6 +250,25 @@
         </div>
     </div>
 
+    <div id="printOneModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="printOneTitle">
+        <div class="modal-content">
+            <h3 id="printOneTitle"><i class="fas fa-file-pdf" style="color: var(--primary);"></i> Print One Logbook</h3>
+            <p>Enter the student's name and the course code for the one logbook you want to print.</p>
+            <div class="modal-info">
+                <div class="row"><span>Order #:</span><span id="printOneOrderNumber">---</span></div>
+                <div class="row"><span>Student on order:</span><span id="printOneExpectedName">---</span></div>
+            </div>
+            <label for="printOneStudentName" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.4rem;">Student name</label>
+            <input type="text" id="printOneStudentName" placeholder="Enter student's full name" autocomplete="off" />
+            <label for="printOneCourseCode" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.4rem;">Course code</label>
+            <input type="text" id="printOneCourseCode" placeholder="For example, CIT 104" autocomplete="off" style="margin-bottom:1.25rem;" />
+            <div class="modal-actions">
+                <button class="btn btn-outline btn-sm" onclick="closePrintOneModal()">Cancel</button>
+                <button class="btn btn-success btn-sm" onclick="confirmPrintOneLogbook()"><i class="fas fa-print"></i> Print Selected Logbook</button>
+            </div>
+        </div>
+    </div>
+
     <div id="deleteModal" class="modal-overlay">
         <div class="modal-content">
             <h3><i class="fas fa-trash" style="color: #dc2626;"></i> Delete Order</h3>
@@ -549,8 +568,10 @@
                 var badgeClass = STATUS_BADGE[o.status] || 'badge-picked_up';
                 var statusLabel = STATUS_LABELS[o.status] || o.status;
                 var actionBtn = '';
-                if (o.status === 'ready') actionBtn = '<button class="btn btn-success btn-sm" onclick="openPickupModal(\'' + o.order_number + '\', \'' + escapeHtml(o.student_name) + '\', \'' + escapeHtml(o.matric_number) + '\')"><i class="fas fa-box-open"></i> Confirm Pickup</button>';
-                else actionBtn = '<button class="btn btn-outline btn-sm" onclick="reprint(\'' + o.order_number + '\')"><i class="fas fa-redo"></i> Re-print</button>';
+                if (o.status === 'ready') {
+                    var retryEmailBtn = o.pickup_email_sent_at ? '' : '<button class="btn btn-primary btn-sm" onclick="retryPickupEmail(&quot;' + o.order_number + '&quot;)"><i class="fas fa-envelope"></i> Retry Pickup Email</button>';
+                                    actionBtn = retryEmailBtn + '<button class="btn btn-success btn-sm" onclick="openPickupModal(\'' + o.order_number + '\', \'' + escapeHtml(o.student_name) + '\', \'' + escapeHtml(o.matric_number) + '\')"><i class="fas fa-box-open"></i> Confirm Pickup</button>';
+                } else actionBtn = '<button class="btn btn-outline btn-sm" onclick="reprint(\'' + o.order_number + '\')"><i class="fas fa-redo"></i> Re-print</button>';
                 html += '<tr><td data-label="Order"><strong>' + escapeHtml(o.order_number) + '</strong></td>' +
                     '<td data-label="Student"><div class="student-cell"><span class="name">' + escapeHtml(o.student_name) + '</span><span class="meta">' + escapeHtml(o.matric_number) + '</span></div></td>' +
                     '<td data-label="Logbook">' + renderLogbookCell(o) + '</td>' +
@@ -602,10 +623,61 @@
             }
         }
 
-        function printOneLogbook(orderNumber) {
-            var code = window.prompt('Enter the course code to print individually (for example, BIO191 or CIT104):');
-            if (!code || !code.trim()) return;
-            printOrderPDF(orderNumber, code.trim().toUpperCase());
+        var pendingPrintOneOrder = null;
+        function normalizeCourseCode(value) {
+            return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        }
+        function normalizeStudentName(value) {
+            return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+        }
+        async function printOneLogbook(orderNumber) {
+            var result = await supabaseClient.from('logbook_orders').select('*').eq('order_number', orderNumber).single();
+            if (result.error || !result.data) { showToast('Order not found. Refresh the print queue and try again.', 'error'); return; }
+            pendingPrintOneOrder = result.data;
+            document.getElementById('printOneOrderNumber').textContent = result.data.order_number || '---';
+            document.getElementById('printOneExpectedName').textContent = result.data.student_name || '---';
+            document.getElementById('printOneStudentName').value = '';
+            document.getElementById('printOneCourseCode').value = '';
+            document.getElementById('printOneModal').classList.add('active');
+            setTimeout(function() { document.getElementById('printOneStudentName').focus(); }, 100);
+        }
+        function closePrintOneModal() {
+            document.getElementById('printOneModal').classList.remove('active');
+            pendingPrintOneOrder = null;
+        }
+        function confirmPrintOneLogbook() {
+            if (!pendingPrintOneOrder) return;
+            var typedName = normalizeStudentName(document.getElementById('printOneStudentName').value);
+            var expectedName = normalizeStudentName(pendingPrintOneOrder.student_name);
+            var typedCode = normalizeCourseCode(document.getElementById('printOneCourseCode').value);
+            if (!typedName) { showToast('Enter the student name before printing.', 'warning'); return; }
+            if (typedName !== expectedName) { showToast('Student name does not match this order.', 'error'); return; }
+            if (!typedCode) { showToast('Enter the course code before printing.', 'warning'); return; }
+            var items = getOrderLogbookItems(pendingPrintOneOrder);
+            var selected = items.find(function(item) { return normalizeCourseCode(item.code) === typedCode; });
+            if (!selected) {
+                var available = items.map(function(item) { return item.code; }).join(', ');
+                showToast('Course code not found in this order. Available codes: ' + (available || 'none'), 'error');
+                return;
+            }
+            var orderNumber = pendingPrintOneOrder.order_number;
+            var selectedCode = selected.code;
+            closePrintOneModal();
+            printOrderPDF(orderNumber, selectedCode);
+        }
+
+        async function sendPickupNotification(orderNumber) {
+            var sessionResult = await supabaseClient.auth.getSession();
+            var accessToken = sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
+            if (!accessToken) throw new Error('Administrator session expired. Sign in again and retry.');
+            var emailResponse = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+                body: JSON.stringify({ type: 'ready_for_pickup', order_number: orderNumber, pickup_location: PICKUP_LOCATION })
+            });
+            var emailResult = await emailResponse.json().catch(function() { return {}; });
+            if (!emailResponse.ok) throw new Error(emailResult.error || 'Email service rejected the request.');
+            return emailResult;
         }
 
         async function markOrderReady(orderNumber) {
@@ -621,23 +693,28 @@
                     .select('order_number').maybeSingle();
                 if (updated.error || !updated.data) { showToast('Order status changed elsewhere or could not be updated. Refresh the queue.', 'warning'); return; }
                 try {
-                    var sessionResult = await supabaseClient.auth.getSession();
-                    var accessToken = sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
-                    if (!accessToken) throw new Error('Administrator session expired.');
-                    var emailResponse = await fetch(API_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
-                        body: JSON.stringify({ type: 'ready_for_pickup', order_number: order.order_number, pickup_location: PICKUP_LOCATION })
-                    });
-                    var emailResult = await emailResponse.json().catch(function() { return {}; });
-                    if (!emailResponse.ok) throw new Error(emailResult.error || 'Email service rejected the request.');
+                    var emailResult = await sendPickupNotification(order.order_number);
                     showToast(emailResult.alreadySent ? 'Order marked ready. Pickup email was already sent.' : 'Order marked ready. Pickup email sent.', 'success');
                 } catch (error) {
                     console.error('Pickup email failed:', error);
-                    showToast('Order marked ready, but pickup email failed: ' + (error.message || 'Unknown error'), 'warning');
+                    showToast('Order marked ready, but pickup email failed: ' + (error.message || 'Unknown error') + '. You can retry from Completed.', 'warning');
                 }
                 await loadAll();
                 switchTab('completed');
+            });
+        }
+
+        function retryPickupEmail(orderNumber) {
+            showModal('Retry Pickup Email', 'The order is already marked ready. Retry sending the pickup notification to the student?', async function() {
+                closeModal();
+                try {
+                    var emailResult = await sendPickupNotification(orderNumber);
+                    showToast(emailResult.alreadySent ? 'Pickup email was already sent.' : 'Pickup email sent successfully.', 'success');
+                } catch (error) {
+                    console.error('Pickup email retry failed:', error);
+                    showToast('Pickup email still failed: ' + (error.message || 'Unknown error'), 'error');
+                }
+                await loadCompletedOrders();
             });
         }
 
