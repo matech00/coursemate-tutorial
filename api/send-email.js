@@ -77,12 +77,18 @@ module.exports = async function handler(req, res) {
         const supabase = createAdminClient();
 
         if (body.type === 'order_received') {
+            // Only the payment-verification API may request this receipt.
+            const internalToken = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+            if (!internalToken || internalToken !== process.env.SUPABASE_SERVICE_ROLE_KEY) {
+                return res.status(403).json({ error: 'Internal service authorization required.' });
+            }
             const orderNumber = String(body.order_number || '').trim();
             if (!orderNumber || orderNumber.length > 100) return res.status(400).json({ error: 'Invalid order number.' });
             const { data: order } = await supabase.from('logbook_orders')
-                .select('order_number,email,student_name,logbook_code,logbook_name,amount,status')
+                .select('order_number,email,student_name,logbook_code,logbook_name,amount,status,order_received_email_sent_at')
                 .eq('order_number', orderNumber).maybeSingle();
             if (!order || order.status !== 'accepted' || !validEmail(order.email)) return res.status(404).json({ error: 'Order not found.' });
+            if (order.order_received_email_sent_at) return res.status(200).json({ success: true, type: 'order_received', alreadySent: true });
 
             const items = getOrderLogbooks(order);
             const safeName = escapeHtml(order.student_name || 'Student');
@@ -114,7 +120,12 @@ module.exports = async function handler(req, res) {
                     '<p style="color:#6b7280;font-size:14px;margin-top:30px;">Best regards,<br><strong>CourseMate Team</strong></p>' +
                     '</div></div>'
             });
-            return res.status(200).json({ success: true, type: 'order_received' });
+            const sentAt = new Date().toISOString();
+            const { error: stampError } = await supabase.from('logbook_orders')
+                .update({ order_received_email_sent_at: sentAt })
+                .eq('order_number', orderNumber).is('order_received_email_sent_at', null);
+            if (stampError) console.error('Receipt was sent but sent timestamp could not be saved:', stampError);
+            return res.status(200).json({ success: true, type: 'order_received', sent: true });
         }
 
         if (body.type === 'ready_for_pickup') {
