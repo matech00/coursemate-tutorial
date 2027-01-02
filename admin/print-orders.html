@@ -798,7 +798,7 @@
                 var singleOrder = Object.assign({}, order, { logbook_code: item.code, logbook_name: item.name });
                 if (item.code === 'PHY191') await generatePHY191PDF(pdfDoc, singleOrder, logoBytes);
                 else if (item.code === 'CIT104') await generateCIT104PDF(pdfDoc, singleOrder, logoBytes);
-                else if (item.code === 'IFT191') await generateIFT191PDF(pdfDoc, singleOrder, logoBytes);
+                else if (item.code === 'CIT191' || item.code === 'IFT191') await generateIFT191PDF(pdfDoc, singleOrder, logoBytes);
                 else if (item.code === 'BIO191' || item.code === 'BIO107') await generateBIO191PDF(pdfDoc, singleOrder, logoBytes);
                 else if (item.code === 'MTH101') await generateMTH101PDF(pdfDoc, singleOrder, logoBytes);
                 else throw new Error('No print template is configured for ' + item.code + '. Nothing was marked ready.');
