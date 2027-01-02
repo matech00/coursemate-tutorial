@@ -33,7 +33,7 @@ function createAdminClient() {
     return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 async function requireAdmin(req, supabase) {
-    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return { ok: false, reason: 'AUTH_HEADER_MISSING' };
     const { data: { user }, error: authError } = await supabase.auth.getUser(match[1]);
     if (authError || !user) return { ok: false, reason: 'USER_TOKEN_REJECTED', authCode: authError && authError.code || null };
